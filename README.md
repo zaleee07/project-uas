@@ -25,6 +25,9 @@ This repository and web platform faithfully encapsulate **100% of all 25 slides*
 
 ## 🚀 Live Demo & Local Setup
 
+### Public Hosting
+The frontend is configured for GitHub Pages at [https://zaleee07.github.io/project-uas/](https://zaleee07.github.io/project-uas/). Pushes to `main` deploy automatically through the `Deploy to GitHub Pages` workflow.
+
 ### System Prerequisites
 - **Node.js**: v18.0+ or v20+ / v22+
 - **PHP**: 8.2+ or 8.3+
