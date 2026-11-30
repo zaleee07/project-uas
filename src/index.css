@@ -1,0 +1,319 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: #f8fafc;
+    color: #0f172a;
+    overflow-x: hidden;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Leaflet styling */
+.leaflet-container {
+  background-color: #f1f5f9 !important;
+  font-family: inherit;
+  border-radius: 1rem;
+}
+.leaflet-popup-content-wrapper, .leaflet-popup-tip {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+}
+.leaflet-popup-content {
+  margin: 12px 14px;
+  line-height: 1.4;
+}
+.leaflet-marker-icon { 
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,.2)); 
+}
+
+/* CargoTrace visual system — motion, depth and responsive polish */
+:root {
+  --ct-cyan: #0891b2;
+  --ct-blue: #2563eb;
+  --ct-line: rgba(148, 163, 184, .25);
+}
+
+html { scroll-behavior: smooth; }
+
+::selection { background: rgba(34,211,238,.35); color: #0f172a; }
+button, a, input, select { -webkit-tap-highlight-color: transparent; }
+button { transition: transform .22s ease, box-shadow .22s ease, background-color .22s ease, border-color .22s ease; }
+button:active { transform: scale(.975); }
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid rgba(8,145,178,.85); outline-offset: 3px;
+}
+
+main { animation: ct-enter .55s cubic-bezier(.2,.75,.25,1) both; }
+main > div, main section { animation: ct-enter .5s ease both; }
+main .rounded-2xl, main .rounded-xl {
+  transition: border-color .25s ease, box-shadow .25s ease, transform .25s ease;
+}
+main h1 { text-wrap: balance; }
+main h1, main h2, main h3 { letter-spacing: -.025em; }
+
+input, select, textarea {
+  transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+}
+input:focus, select:focus, textarea:focus {
+  box-shadow: 0 0 0 4px rgba(8,145,178,.12) !important;
+}
+
+@keyframes ct-enter {
+  from { opacity: 0; transform: translateY(13px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ct-float {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes ct-pulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(8,145,178,.3); }
+  50% { box-shadow: 0 0 0 7px rgba(8,145,178,0); }
+}
+.animate-in { animation: ct-enter .45s cubic-bezier(.2,.75,.25,1) both; }
+
+@media (hover:hover) {
+  main button:hover:not(:disabled) { filter: brightness(1.04); }
+}
+@media (max-width: 640px) {
+  main { padding-top: 1rem !important; }
+  main .p-6 { padding: 1rem; }
+  main .p-5 { padding: .9rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important; animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important; transition-duration: .01ms !important;
+  }
+}
+
+/* ============================================================
+   CLEAN WHITE THEME OVERRIDES (BACKGROUND PUTIH SAAS)
+   ============================================================ */
+.theme-light {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+/* Card & panel surfaces become crisp white */
+.theme-light .bg-slate-900,
+.theme-light .bg-slate-900\/95,
+.theme-light .bg-slate-900\/90,
+.theme-light .bg-slate-900\/80,
+.theme-light .bg-slate-900\/70 {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05) !important;
+}
+
+/* Inner containers become soft off-white */
+.theme-light .bg-slate-950,
+.theme-light .bg-slate-950\/90,
+.theme-light .bg-slate-950\/85,
+.theme-light .bg-slate-950\/80,
+.theme-light .bg-slate-950\/70,
+.theme-light .bg-slate-950\/60 {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
+.theme-light .bg-slate-800,
+.theme-light .bg-slate-800\/90,
+.theme-light .bg-slate-800\/80,
+.theme-light .bg-slate-800\/70,
+.theme-light .bg-slate-800\/60,
+.theme-light .bg-slate-800\/30 {
+  background-color: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+}
+
+/* Borders */
+.theme-light .border-slate-800,
+.theme-light .border-slate-800\/80,
+.theme-light .border-slate-800\/60,
+.theme-light .border-slate-800\/40,
+.theme-light .border-slate-700,
+.theme-light .border-slate-700\/80,
+.theme-light .border-slate-700\/60 {
+  border-color: #e2e8f0 !important;
+}
+
+/* Header & Navigation in Light Mode */
+.theme-light header.sticky {
+  background: rgba(255, 255, 255, 0.95) !important;
+  border-bottom-color: #e2e8f0 !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05) !important;
+}
+
+.theme-light header .bg-gradient-to-r {
+  background: linear-gradient(to right, #f8fafc, #ffffff, #f8fafc) !important;
+  border-bottom-color: #e2e8f0 !important;
+}
+
+.theme-light footer {
+  background: #ffffff !important;
+  border-top-color: #e2e8f0 !important;
+  color: #64748b !important;
+}
+
+/* Typography in Light Mode */
+.theme-light .text-white {
+  color: #0f172a !important;
+}
+
+.theme-light .text-slate-100,
+.theme-light .text-slate-200,
+.theme-light .text-slate-300 {
+  color: #334155 !important;
+}
+
+.theme-light .text-slate-400,
+.theme-light .text-slate-500 {
+  color: #64748b !important;
+}
+
+/* Hero Headers in Light Mode */
+.theme-light .from-slate-900.via-purple-950\/80.to-slate-900 {
+  background: linear-gradient(to right, #faf5ff, #f3e8ff, #ffffff) !important;
+  border-color: #e9d5ff !important;
+}
+.theme-light .from-slate-900.via-blue-950.to-slate-900 {
+  background: linear-gradient(to right, #eff6ff, #dbeafe, #ffffff) !important;
+  border-color: #bfdbfe !important;
+}
+.theme-light .from-slate-900.via-emerald-950\/80.to-slate-900 {
+  background: linear-gradient(to right, #ecfdf5, #d1fae5, #ffffff) !important;
+  border-color: #a7f3d0 !important;
+}
+
+/* Form Controls in Light Mode */
+.theme-light input,
+.theme-light select,
+.theme-light textarea {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+.theme-light input::placeholder,
+.theme-light textarea::placeholder {
+  color: #94a3b8 !important;
+}
+
+/* Tables in Light Mode */
+.theme-light table {
+  color: #0f172a !important;
+}
+
+.theme-light thead tr,
+.theme-light thead th {
+  background-color: #f8fafc !important;
+  color: #475569 !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.theme-light tbody tr {
+  border-bottom: 1px solid #f1f5f9 !important;
+}
+
+.theme-light tbody tr:hover {
+  background-color: #f8fafc !important;
+}
+
+/* Badges Adaptation in Light Mode */
+.theme-light .bg-cyan-950 {
+  background-color: #e0f2fe !important;
+  color: #0369a1 !important;
+  border-color: #bae6fd !important;
+}
+.theme-light .bg-blue-950 {
+  background-color: #dbeafe !important;
+  color: #1d4ed8 !important;
+  border-color: #bfdbfe !important;
+}
+.theme-light .bg-emerald-950,
+.theme-light .bg-emerald-950\/80,
+.theme-light .bg-emerald-950\/70,
+.theme-light .bg-emerald-950\/30 {
+  background-color: #d1fae5 !important;
+  color: #047857 !important;
+  border-color: #a7f3d0 !important;
+}
+.theme-light .bg-amber-950,
+.theme-light .bg-amber-950\/80,
+.theme-light .bg-amber-950\/70 {
+  background-color: #fef3c7 !important;
+  color: #b45309 !important;
+  border-color: #fde68a !important;
+}
+.theme-light .bg-purple-950,
+.theme-light .bg-purple-950\/80,
+.theme-light .bg-purple-950\/70 {
+  background-color: #f3e8ff !important;
+  color: #6b21a8 !important;
+  border-color: #e9d5ff !important;
+}
+.theme-light .bg-red-950,
+.theme-light .bg-red-950\/80,
+.theme-light .bg-red-950\/70 {
+  background-color: #fee2e2 !important;
+  color: #b91c1c !important;
+  border-color: #fecaca !important;
+}
+
+/* Modals in Light Mode */
+.theme-light .backdrop-blur-md,
+.theme-light .backdrop-blur-sm {
+  background-color: rgba(15, 23, 42, 0.45) !important;
+}
+
+/* ============================================================
+   DARK THEME STYLES (BACKGROUND HITAM MARITIM ASLI)
+   ============================================================ */
+.theme-dark {
+  background-color: #020617 !important;
+  color: #f8fafc !important;
+}
+.theme-dark header.sticky {
+  background: rgba(7, 13, 24, .84) !important;
+  border-bottom-color: rgba(34,211,238,.17) !important;
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+.theme-dark footer { 
+  background: rgba(7,13,24,.72) !important; 
+  backdrop-filter: blur(12px); 
+}
+.theme-dark .leaflet-container {
+  background-color: #1e293b !important;
+}
+.theme-dark .leaflet-popup-content-wrapper, .theme-dark .leaflet-popup-tip {
+  background: #1e293b !important;
+  color: #f8fafc !important;
+  border: 1px solid #334155 !important;
+}
