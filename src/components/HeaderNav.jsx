@@ -28,6 +28,8 @@ export default function HeaderNav({
   currentUser,
   onLogout,
   onSwitchUserRole,
+  allowRoleSwitch = true,
+  isSupabaseMode = false,
   currency = 'AUD',
   setCurrency,
   searchQuery,
@@ -320,12 +322,13 @@ export default function HeaderNav({
                       <span className="truncate">{currentUser?.company || 'CargoTrace Network'}</span>
                       <span className="text-emerald-400 font-mono flex items-center gap-1 shrink-0">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                        Sanctum Active
+                        {isSupabaseMode ? 'Supabase Auth' : 'Demo Session'}
                       </span>
                     </div>
                   </div>
 
                   {/* Switch Persona / Role Section */}
+                  {allowRoleSwitch && (
                   <div>
                     <div className="flex items-center justify-between mb-1.5 px-1">
                       <span className="text-[10px] font-bold uppercase text-slate-400">
@@ -365,6 +368,7 @@ export default function HeaderNav({
                       ))}
                     </div>
                   </div>
+                  )}
 
                   {/* Logout Button */}
                   <div className="pt-1 border-t border-slate-800">

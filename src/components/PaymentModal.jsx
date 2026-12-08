@@ -27,6 +27,7 @@ export default function PaymentModal({
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(isAlreadyPaid);
   const [copiedVa, setCopiedVa] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
 
   // Form states for credit card
   const [cardNumber, setCardNumber] = useState('4242 •••• •••• 9812');
@@ -47,12 +48,21 @@ export default function PaymentModal({
   const invoiceNumber = `INV-2026-CT-${(shipment.shipment_number || 'TRC-2026-X').replace('TRC-2026-', '')}`;
   const currentDateStr = new Date().toISOString().substring(0, 10);
 
-  const handlePay = (e) => {
+  const handlePay = async (e) => {
     e.preventDefault();
     setIsProcessing(true);
+    setPaymentError('');
 
-    setTimeout(() => {
-      setIsProcessing(false);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await onProcessPayment(shipment.id, {
+        method: paymentMethod,
+        invoiceNumber,
+        amountUsd: totalUsd,
+        currency,
+        settledAmount: formatFreightAmount(totalUsd, currency),
+        timestamp: new Date().toISOString()
+      });
       setPaymentSuccess(true);
 
       // Trigger Confetti Celebration
@@ -65,16 +75,11 @@ export default function PaymentModal({
       } catch (err) {
         console.log('Confetti effect skipped:', err);
       }
-
-      onProcessPayment(shipment.id, {
-        method: paymentMethod,
-        invoiceNumber,
-        amountUsd: totalUsd,
-        currency,
-        settledAmount: formatFreightAmount(totalUsd, currency),
-        timestamp: new Date().toISOString()
-      });
-    }, 1200);
+    } catch (error) {
+      setPaymentError(error.message || 'Status pembayaran demo gagal disimpan.');
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const handleCopyVa = () => {
@@ -123,7 +128,7 @@ export default function PaymentModal({
         {/* Invoice Summary Box */}
         <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 space-y-3">
           <div className="flex items-center justify-between text-xs border-b border-slate-800/80 pb-2">
-            <span className="text-slate-400">Nomor Invoice Resmi:</span>
+            <span className="text-slate-400">Nomor Invoice Demo:</span>
             <span className="font-mono font-bold text-white flex items-center gap-1.5">
               <Receipt className="w-3.5 h-3.5 text-cyan-400" />
               {invoiceNumber}
@@ -156,6 +161,10 @@ export default function PaymentModal({
           </div>
         </div>
 
+        <div className="rounded-xl border border-amber-800 bg-amber-950/40 px-4 py-3 text-xs text-amber-100">
+          Simulasi akademik saja: tidak ada kartu, virtual account, bank, gateway, atau transaksi uang sungguhan yang diproses.
+        </div>
+
         {/* STATE A: Already Paid / Success Receipt */}
         {paymentSuccess ? (
           <div className="bg-emerald-950/30 border border-emerald-800/60 rounded-2xl p-5 text-center space-y-3 animate-in zoom-in-95 duration-200">
@@ -163,9 +172,9 @@ export default function PaymentModal({
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="text-base font-bold text-emerald-300">Kwitansi Pembayaran Sah (Port Clearance Granted)</h4>
+              <h4 className="text-base font-bold text-emerald-300">Status Pembayaran Demo Tersimpan</h4>
               <p className="text-xs text-slate-300 max-w-md mx-auto mt-1">
-                Tagihan pengapalan telah lunas. Izin sandar Swanson Dock dan dokumen pembebasan karantina DAFF Biosecurity telah dibuka otomatis.
+                Status lunas ini hanya contoh untuk demonstrasi. Tidak ada pembayaran atau izin pelabuhan yang diproses sungguhan.
               </p>
             </div>
 
@@ -184,7 +193,7 @@ export default function PaymentModal({
               </div>
               <div>
                 <span className="text-slate-500 block text-[10px]">Otorisasi Bank:</span>
-                <span className="text-cyan-400">AUTH-99214-MARITIME</span>
+                <span className="text-cyan-400">DEMO ONLY</span>
               </div>
             </div>
 
@@ -209,6 +218,12 @@ export default function PaymentModal({
         ) : (
           /* STATE B: Unpaid - Select Payment Method & Checkout Form */
           <form onSubmit={handlePay} className="space-y-4">
+
+            {paymentError && (
+              <div role="alert" className="rounded-xl border border-red-800 bg-red-950/60 p-3 text-xs text-red-200">
+                {paymentError}
+              </div>
+            )}
             
             {/* Payment Method Selector */}
             <div className="space-y-1.5">
@@ -294,7 +309,7 @@ export default function PaymentModal({
                   </button>
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  Pembayaran diverifikasi otomatis secara instan melalui callback webhook gateway.
+                  Alur ini hanya simulasi antarmuka; tidak terhubung ke bank atau webhook gateway.
                 </p>
               </div>
             )}
@@ -405,7 +420,7 @@ export default function PaymentModal({
                 ) : (
                   <>
                     <CreditCard className="w-4 h-4" />
-                    <span>Bayar {formatFreightAmount(totalUsd, currency)} Sekarang</span>
+                    <span>Simulasikan pembayaran {formatFreightAmount(totalUsd, currency)}</span>
                   </>
                 )}
               </button>

@@ -45,11 +45,12 @@ const CORRIDOR_WAYPOINTS = [
 ];
 
 export default function LiveTrackingMapView({
+  shipments = GROUP_C_SHIPMENTS,
+  useDemoFallback = true,
   currency = 'AUD',
   onAdvanceStatus,
   currentUserRole
 }) {
-  const [selectedShipmentId, setSelectedShipmentId] = useState(301);
   const [isPlaying, setIsPlaying] = useState(true);
   const [animProgress, setAnimProgress] = useState(65); // percentage 0 - 100%
   const [simSpeed, setSimSpeed] = useState(1);
@@ -60,7 +61,7 @@ export default function LiveTrackingMapView({
   const polylineRef = useRef(null);
   const staticMarkersRef = useRef([]);
 
-  const shipment = GROUP_C_SHIPMENTS.find(s => s.id === selectedShipmentId) || GROUP_C_SHIPMENTS[0];
+  const shipment = shipments[0] || (useDemoFallback ? GROUP_C_SHIPMENTS[0] : null);
 
   // Interpolate coordinates along the waypoints path based on percentage
   const getInterpolatedPosition = (progress) => {
@@ -172,6 +173,14 @@ export default function LiveTrackingMapView({
 
   const currentPos = getInterpolatedPosition(animProgress);
   const remainingNm = Math.round(3480 * (1 - animProgress / 100));
+
+  if (!shipment) {
+    return (
+      <div className="rounded-2xl border border-slate-800 bg-slate-900 p-10 text-center text-sm text-slate-300">
+        Belum ada shipment di database untuk ditampilkan di peta.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 pb-16 animate-in fade-in duration-300">

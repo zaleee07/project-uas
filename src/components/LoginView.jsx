@@ -17,13 +17,15 @@ import {
   Moon
 } from 'lucide-react';
 import { DEFAULT_USERS, authenticate, registerNewUser } from '../data/authUsers';
+import { getAppProfile } from '../data/supabaseRepository';
+import { supabase } from '../lib/supabase';
 
-export default function LoginView({ onLoginSuccess, theme = 'light', onToggleTheme }) {
+export default function LoginView({ onLoginSuccess, theme = 'light', onToggleTheme, supabaseMode = false }) {
   const [tab, setTab] = useState('login'); // 'login' or 'register'
   
   // Login form state
-  const [loginEmail, setLoginEmail] = useState('operator@cargotrace.com');
-  const [loginPassword, setLoginPassword] = useState('operator123');
+  const [loginEmail, setLoginEmail] = useState(supabaseMode ? '' : 'operator@cargotrace.com');
+  const [loginPassword, setLoginPassword] = useState(supabaseMode ? '' : 'operator123');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   
@@ -38,11 +40,13 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
 
   // Status & feedback
   const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
 
   // Quick fill demo user credentials
   const handleSelectDemoUser = (user, autoSubmit = false) => {
+    if (supabaseMode) return;
     setTab('login');
     setLoginEmail(user.email);
     setLoginPassword(user.password);
@@ -65,9 +69,31 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
   const handleLoginSubmit = (e) => {
     e.preventDefault();
     setErrorMessage('');
+    setSuccessMessage('');
     
     if (!loginEmail.trim() || !loginPassword.trim()) {
       setErrorMessage('Harap isi email dan password dengan benar.');
+      return;
+    }
+
+    if (supabaseMode) {
+      setIsLoading(true);
+      (async () => {
+        try {
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email: loginEmail.trim(),
+            password: loginPassword
+          });
+          if (error) throw error;
+          if (!data.user) throw new Error('Supabase tidak mengembalikan sesi pengguna.');
+          const profile = await getAppProfile(data.user);
+          onLoginSuccess(profile, rememberMe);
+        } catch (error) {
+          setErrorMessage(error.message || 'Login gagal. Periksa email, password, dan konfigurasi Supabase.');
+        } finally {
+          setIsLoading(false);
+        }
+      })();
       return;
     }
 
@@ -87,6 +113,7 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
   const handleRegisterSubmit = (e) => {
     e.preventDefault();
     setErrorMessage('');
+    setSuccessMessage('');
 
     if (!regName.trim() || !regEmail.trim() || !regPassword.trim()) {
       setErrorMessage('Semua field wajib diisi.');
@@ -100,6 +127,39 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
 
     if (regPassword !== regConfirmPassword) {
       setErrorMessage('Konfirmasi password tidak cocok.');
+      return;
+    }
+
+    if (supabaseMode) {
+      setIsLoading(true);
+      (async () => {
+        try {
+          const { data, error } = await supabase.auth.signUp({
+            email: regEmail.trim(),
+            password: regPassword,
+            options: {
+              data: {
+                name: regName.trim(),
+                company_name: regCompany.trim()
+              }
+            }
+          });
+          if (error) throw error;
+
+          if (!data.session || !data.user) {
+            setSuccessMessage('Akun berhasil dibuat. Periksa email untuk verifikasi, lalu masuk.');
+            setTab('login');
+            return;
+          }
+
+          const profile = await getAppProfile(data.user);
+          onLoginSuccess(profile, rememberMe);
+        } catch (error) {
+          setErrorMessage(error.message || 'Pendaftaran gagal. Periksa konfigurasi Supabase.');
+        } finally {
+          setIsLoading(false);
+        }
+      })();
       return;
     }
 
@@ -120,6 +180,32 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
         setErrorMessage(res.message);
       }
     }, 400);
+  };
+
+  const handleForgotPassword = async () => {
+    setErrorMessage('');
+    setSuccessMessage('');
+    if (!supabaseMode) {
+      setForgotPasswordOpen(true);
+      return;
+    }
+    if (!loginEmail.trim()) {
+      setErrorMessage('Masukkan email akun terlebih dahulu untuk menerima tautan reset.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(loginEmail.trim(), {
+        redirectTo: `${window.location.origin}${window.location.pathname}`
+      });
+      if (error) throw error;
+      setSuccessMessage('Jika email terdaftar, tautan reset password akan dikirim. Periksa inbox dan folder spam.');
+    } catch (error) {
+      setErrorMessage(error.message || 'Tautan reset password gagal dikirim.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -181,7 +267,14 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
       <div className="sm:mx-auto sm:w-full sm:max-w-lg relative z-10 px-4">
         <div className="bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-black/80 space-y-6">
           
+          {supabaseMode && (
+            <div className="rounded-xl border border-cyan-800 bg-cyan-950/40 p-3 text-xs text-cyan-100">
+              Akun demo lokal tidak digunakan saat mode database aktif. Daftar akun Customer baru atau masuk dengan akun Supabase.
+            </div>
+          )}
+
           {/* Quick Demo Credentials Bar */}
+          {!supabaseMode && (
           <div>
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -226,6 +319,7 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
               })}
             </div>
           </div>
+          )}
 
           <div className="relative flex py-1 items-center">
             <div className="flex-grow border-t border-slate-800"></div>
@@ -270,6 +364,12 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
               <span>{errorMessage}</span>
             </div>
           )}
+          {successMessage && (
+            <div className="p-3 rounded-xl bg-emerald-950/70 border border-emerald-800/80 text-emerald-200 text-xs flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>{successMessage}</span>
+            </div>
+          )}
 
           {/* TAB 1: LOGIN FORM */}
           {tab === 'login' && (
@@ -301,7 +401,7 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
                   </label>
                   <button
                     type="button"
-                    onClick={() => setForgotPasswordOpen(true)}
+                    onClick={handleForgotPassword}
                     className="text-[11px] text-cyan-400 hover:text-cyan-300 hover:underline"
                   >
                     Lupa password?
@@ -330,18 +430,22 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
 
               {/* Remember me & Security info */}
               <div className="flex items-center justify-between text-xs pt-1">
-                <label className="flex items-center gap-2 cursor-pointer text-slate-300">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="rounded bg-slate-950 border-slate-700 text-cyan-600 focus:ring-cyan-500"
-                  />
-                  <span>Simpan Sesi (Keep Session Active)</span>
-                </label>
+                {supabaseMode ? (
+                  <span className="text-slate-300">Sesi dikelola oleh Supabase Auth</span>
+                ) : (
+                  <label className="flex items-center gap-2 cursor-pointer text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="rounded bg-slate-950 border-slate-700 text-cyan-600 focus:ring-cyan-500"
+                    />
+                    <span>Simpan Sesi (Keep Session Active)</span>
+                  </label>
+                )}
                 <span className="text-[11px] text-emerald-400 font-mono flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  Sanctum Ready
+                {supabaseMode ? 'Supabase Auth' : 'Demo Mode'}
                 </span>
               </div>
 
@@ -427,17 +531,23 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
 
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-slate-300">
-                    Peran Pengguna (Role)
+                    {supabaseMode ? 'Peran Akun' : 'Peran Pengguna (Role)'}
                   </label>
-                  <select
-                    value={regRole}
-                    onChange={(e) => setRegRole(e.target.value)}
-                    className="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
-                  >
-                    <option value="customer">Customer / Consignee</option>
-                    <option value="operator">Logistics Operator</option>
-                    <option value="admin">Administrator</option>
-                  </select>
+                  {supabaseMode ? (
+                    <div className="rounded-lg border border-slate-700 bg-slate-950/80 px-3 py-2 text-xs text-emerald-300">
+                      Customer (peran staf diatur administrator)
+                    </div>
+                  ) : (
+                    <select
+                      value={regRole}
+                      onChange={(e) => setRegRole(e.target.value)}
+                      className="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                    >
+                      <option value="customer">Customer / Consignee</option>
+                      <option value="operator">Logistics Operator</option>
+                      <option value="admin">Administrator</option>
+                    </select>
+                  )}
                 </div>
               </div>
 
@@ -507,7 +617,7 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
           <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
             <span className="flex items-center gap-1 font-mono">
               <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
-              PBKDF2 / Bcrypt Ready
+              {supabaseMode ? 'Password dikelola Supabase Auth' : 'Demo Authentication'}
             </span>
             <span className="font-mono text-slate-400">
               Slide 11-13 Spec Compliant
@@ -518,7 +628,7 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
       </div>
 
       {/* Forgot Password Modal Dialog */}
-      {forgotPasswordOpen && (
+      {forgotPasswordOpen && !supabaseMode && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 text-slate-100 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3">

@@ -23,6 +23,7 @@ export default function AdminDashboard({
   carriers = [],
   auditLogs = [],
   currency = 'AUD',
+  isSupabaseMode = false,
   onOpenShipments,
   onOpenTechSpecs
 }) {
@@ -51,7 +52,7 @@ export default function AdminDashboard({
               Enterprise Fleet & System Architecture
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
-              High-level control of the <strong>Southeast Asia ➔ Australia Trade Corridor (Group C)</strong>, RESTful API health, and forensic audit logs.
+              Review shipment data, role-based access, and audit history for the <strong>Southeast Asia ➔ Australia Trade Corridor (Group C)</strong>.
             </p>
           </div>
 
@@ -87,12 +88,14 @@ export default function AdminDashboard({
         {/* Database & Architecture Integrity */}
         <div className="bg-slate-900/90 border border-slate-800 p-4 rounded-2xl shadow-xl space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs">
-            <span className="font-semibold uppercase text-[10px]">Relational Schema</span>
+            <span className="font-semibold uppercase text-[10px]">Database Schema</span>
             <Database className="w-4 h-4 text-cyan-400" />
           </div>
-          <div className="text-2xl font-black font-mono text-cyan-400">9 Tables</div>
+          <div className="text-2xl font-black font-mono text-cyan-400">
+            {isSupabaseMode ? '9 Tables' : '9 Planned'}
+          </div>
           <span className="text-[10px] text-cyan-400/90 flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" /> Foreign Keys Active
+            <CheckCircle2 className="w-3 h-3" /> {isSupabaseMode ? 'Supabase Connected' : 'Demo Only'}
           </span>
         </div>
 
@@ -122,7 +125,7 @@ export default function AdminDashboard({
 
       </div>
 
-      {/* Middle Grid: Server API Health + Group C Corridor Configuration */}
+      {/* Middle Grid: Data integration + Group C Corridor Configuration */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         {/* Left: Server, Microservice & Database Health (7 cols) */}
@@ -131,45 +134,60 @@ export default function AdminDashboard({
             <div>
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
                 <Server className="w-4 h-4 text-cyan-400" />
-                Backend Engine & Infrastructure Metrics
+                Authentication & Data Storage
               </h3>
-              <p className="text-[11px] text-slate-400">Laravel 12 Service Layer, MySQL 8.0 & REST API Sanctum</p>
+              <p className="text-[11px] text-slate-400">
+                {isSupabaseMode ? 'Supabase Auth, Data API, PostgreSQL, and Row Level Security' : 'Frontend prototype; cloud database is not configured'}
+              </p>
             </div>
-            <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-800 px-2 py-0.5 rounded">
-              SYSTEM ONLINE
+            <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded ${
+              isSupabaseMode
+                ? 'text-emerald-400 bg-emerald-950/60 border border-emerald-800'
+                : 'text-amber-300 bg-amber-950/60 border border-amber-800'
+            }`}>
+              {isSupabaseMode ? 'DATABASE CONNECTED' : 'DEMO MODE'}
             </span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800/80">
-              <span className="text-[10px] uppercase font-bold text-slate-400 block">REST API Endpoints</span>
-              <span className="text-lg font-bold font-mono text-white">14+ Endpoints</span>
-              <span className="text-[10px] text-emerald-400 block mt-0.5">200/201 Success: 99.8%</span>
+              <span className="text-[10px] uppercase font-bold text-slate-400 block">Data Access</span>
+              <span className="text-lg font-bold font-mono text-white">{isSupabaseMode ? 'Supabase API' : 'Prototype'}</span>
+              <span className="text-[10px] text-slate-400 block mt-0.5">{isSupabaseMode ? 'Protected by RLS' : 'API playground is simulated'}</span>
             </div>
 
             <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800/80">
-              <span className="text-[10px] uppercase font-bold text-slate-400 block">Sanctum Token Auth</span>
-              <span className="text-lg font-bold font-mono text-cyan-300">Active Bearer</span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">Role Policy Protected</span>
+              <span className="text-[10px] uppercase font-bold text-slate-400 block">Authentication</span>
+              <span className="text-lg font-bold font-mono text-cyan-300">{isSupabaseMode ? 'Supabase Auth' : 'Demo Login'}</span>
+              <span className="text-[10px] text-slate-400 block mt-0.5">{isSupabaseMode ? 'Role assigned to profile' : 'Local demo personas'}</span>
             </div>
 
             <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800/80">
-              <span className="text-[10px] uppercase font-bold text-slate-400 block">Database Latency</span>
-              <span className="text-lg font-bold font-mono text-amber-300">12 ms</span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">Indexed Queries</span>
+              <span className="text-[10px] uppercase font-bold text-slate-400 block">Persistence</span>
+              <span className="text-lg font-bold font-mono text-amber-300">{isSupabaseMode ? 'PostgreSQL' : 'Browser state'}</span>
+              <span className="text-[10px] text-slate-400 block mt-0.5">{isSupabaseMode ? 'Shipment records persist online' : 'Changes are not shared online'}</span>
             </div>
           </div>
 
           <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 text-xs space-y-1.5">
             <div className="flex items-center justify-between text-[11px] text-slate-300">
-              <span>Service Layer Implementation:</span>
-              <span className="font-mono text-cyan-400 font-bold">Clean Architecture</span>
+              <span>Access and validation:</span>
+              <span className="font-mono text-cyan-400 font-bold">{isSupabaseMode ? 'Supabase RLS' : 'Prototype rules'}</span>
             </div>
             <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
-              <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">ShipmentService</span>
-              <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">TrackingService</span>
-              <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">EtaService</span>
-              <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">ExceptionService</span>
+              {isSupabaseMode ? (
+                <>
+                  <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">Shipment RLS</span>
+                  <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">FSM Trigger</span>
+                  <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">Audit Logs</span>
+                </>
+              ) : (
+                <>
+                  <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">Frontend FSM</span>
+                  <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">Sample Data</span>
+                  <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">No Cloud DB</span>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -219,7 +237,7 @@ export default function AdminDashboard({
               <Activity className="w-4 h-4 text-purple-400" />
               Live Forensic Audit Trail (Slide 10 & 11)
             </h3>
-            <p className="text-[11px] text-slate-400">Real-time system mutations, authorization checks, and config updates</p>
+            <p className="text-[11px] text-slate-400">Recent recorded actions available to administrators</p>
           </div>
         </div>
 

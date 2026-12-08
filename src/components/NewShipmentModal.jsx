@@ -277,7 +277,7 @@ export default function NewShipmentModal({
               2. Data Konsinyasi & Rute Pelayaran
             </span>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="text-slate-300 font-semibold block mb-1">
                   Nomor Referensi Konsinyasi:
@@ -323,6 +323,20 @@ export default function NewShipmentModal({
                   onChange={(e) => setFormData({ ...formData, customer_name: e.target.value })}
                   className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-slate-200"
                 />
+              </div>
+
+              <div>
+                <label className="text-slate-300 font-semibold block mb-1">Email akun Customer:</label>
+                <input
+                  type="email"
+                  required
+                  value={formData.customer_email}
+                  onChange={(e) => setFormData({ ...formData, customer_email: e.target.value })}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-slate-200"
+                />
+                <p className="mt-1 text-[10px] text-slate-400">
+                  Untuk database online, email harus sudah terdaftar sebagai akun Customer.
+                </p>
               </div>
             </div>
 

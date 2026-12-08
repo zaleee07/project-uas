@@ -22,12 +22,31 @@ import {
   getActiveSession, 
   setActiveSession 
 } from './data/authUsers';
+import { supabase, supabaseEnabled } from './lib/supabase';
+import {
+  addPersistentAuditLog,
+  addPersistentNotification,
+  createPersistentShipment,
+  getAppProfile,
+  loadPersistentData,
+  saveDemoPayment,
+  savePersistentShipment
+} from './data/supabaseRepository';
 import { Ship, CheckCircle2, AlertTriangle } from 'lucide-react';
 
 export default function App() {
   // Authentication State with LocalStorage Session Persistence
-  const [authUser, setAuthUser] = useState(() => getActiveSession());
+  const [authUser, setAuthUser] = useState(() => supabaseEnabled ? null : getActiveSession());
+  const [authRestoring, setAuthRestoring] = useState(supabaseEnabled);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+  const [isDataLoading, setIsDataLoading] = useState(false);
+  const [dataLoadError, setDataLoadError] = useState('');
+  const [dataLoadAttempt, setDataLoadAttempt] = useState(0);
   const [currentUserRole, setCurrentUserRole] = useState(() => {
+    if (supabaseEnabled) return 'customer';
     const session = getActiveSession();
     return session?.role || 'operator';
   });
@@ -53,10 +72,10 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Core Data States initialized with Group C (Southeast Asia → Australia)
-  const [shipments, setShipments] = useState(GROUP_C_SHIPMENTS);
+  const [shipments, setShipments] = useState(supabaseEnabled ? [] : GROUP_C_SHIPMENTS);
   const [carriers, setCarriers] = useState(GROUP_C_CARRIERS);
-  const [auditLogs, setAuditLogs] = useState(GROUP_C_AUDIT_LOGS);
-  const [notifications, setNotifications] = useState([
+  const [auditLogs, setAuditLogs] = useState(supabaseEnabled ? [] : GROUP_C_AUDIT_LOGS);
+  const [notifications, setNotifications] = useState(supabaseEnabled ? [] : [
     { id: 1, type: 'EXCEPTION', title: 'DAFF Biosecurity Hold', msg: 'MV Ever Given (TRC-2026-P771) requires AFAS timber certificate re-verification prior to Melbourne berth.', time: '2h ago', read: false },
     { id: 2, type: 'STATUS', title: 'Swanson Dock Arrival Scheduled', msg: 'Vessel entered Victorian coastal waters on heading 142° SE at 19.4 knots.', time: '4h ago', read: false },
     { id: 3, type: 'CLEARANCE', title: 'Phytosanitary Clearance Complete', msg: 'Consignment TRC-2026-D990 cleared Australian quarantine inspection.', time: '1d ago', read: true }
@@ -75,12 +94,75 @@ export default function App() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
+  useEffect(() => {
+    if (!supabaseEnabled) return undefined;
+    let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') setIsPasswordRecovery(true);
+    });
+
+    const restoreSession = async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        if (data.session?.user) {
+          const profile = await getAppProfile(data.session.user);
+          if (active) {
+            setIsDataLoading(true);
+            setAuthUser(profile);
+            setCurrentUserRole(profile.role);
+          }
+        }
+      } catch (error) {
+        if (active) {
+          setDataLoadError(`Tidak dapat memulihkan sesi Supabase: ${error.message}`);
+        }
+      } finally {
+        if (active) setAuthRestoring(false);
+      }
+    };
+
+    restoreSession();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!supabaseEnabled || !authUser) return undefined;
+    let active = true;
+
+    loadPersistentData()
+      .then((data) => {
+        if (!active) return;
+        setShipments(data.shipments);
+        setAuditLogs(data.auditLogs);
+        setNotifications(data.notifications);
+      })
+      .catch((error) => {
+        if (active) setDataLoadError(`Gagal memuat data database: ${error.message}`);
+      })
+      .finally(() => {
+        if (active) setIsDataLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [authUser, dataLoadAttempt]);
+
   // Login Handler
   const handleLoginSuccess = (user, rememberMe = true) => {
+    setDataLoadError('');
     setAuthUser(user);
     setCurrentUserRole(user.role);
-    if (rememberMe) {
+    if (!supabaseEnabled && rememberMe) {
       setActiveSession(user);
+    }
+
+    if (supabaseEnabled) {
+      setIsDataLoading(true);
+      showToast(`Berhasil masuk sebagai ${user.role}: ${user.name}`, 'success');
+      return;
     }
 
     const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
@@ -102,8 +184,22 @@ export default function App() {
   };
 
   // Logout Handler
-  const handleLogout = () => {
+  const handleLogout = async () => {
     const prev = authUser;
+    if (supabaseEnabled) {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        showToast(`Gagal keluar: ${error.message}`, 'error');
+        return;
+      }
+      setAuthUser(null);
+      setCurrentUserRole('customer');
+      setShipments([]);
+      setAuditLogs([]);
+      setNotifications([]);
+      return;
+    }
+
     setActiveSession(null);
     setAuthUser(null);
 
@@ -146,7 +242,7 @@ export default function App() {
   };
 
   // Advance Shipment Status with Business Rules Validation (Slide 06)
-  const handleAdvanceStatus = (shipmentId) => {
+  const handleAdvanceStatus = async (shipmentId) => {
     const target = shipments.find((s) => s.id === shipmentId);
     if (!target) return;
 
@@ -183,8 +279,6 @@ export default function App() {
       return s;
     });
 
-    setShipments(updatedShipments);
-
     // Add Audit Log
     const newLog = {
       id: Date.now(),
@@ -198,21 +292,40 @@ export default function App() {
       ip: '192.168.1.103',
       time: nowStr
     };
+    if (supabaseEnabled) {
+      try {
+        await savePersistentShipment(updatedShipments.find((s) => s.id === shipmentId));
+        const savedLog = await addPersistentAuditLog(newLog, authUser, target.dbId || target.id);
+        newLog.id = savedLog.id;
+      } catch (error) {
+        setDataLoadAttempt((attempt) => attempt + 1);
+        showToast(`Gagal menyimpan perubahan ke database: ${error.message}`, 'error');
+        return;
+      }
+    }
+    setShipments(updatedShipments);
     setAuditLogs([newLog, ...auditLogs]);
 
     showToast(`Status updated successfully: ${target.status} ➔ ${nextStatus}`, 'success');
   };
 
   // Update Exception Status (OPEN -> INVESTIGATING -> RESOLVED) (Slide 08)
-  const handleUpdateExceptionStatus = (shipmentId, exId) => {
+  const handleUpdateExceptionStatus = async (shipmentId, exId) => {
     const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    const target = shipments.find((s) => s.id === shipmentId);
+    const targetException = target?.exceptions?.find((ex) => ex.id === exId);
+    if (!target || !targetException) return;
+    const nextStatus = targetException.status === 'OPEN'
+      ? 'INVESTIGATING'
+      : targetException.status === 'INVESTIGATING'
+        ? 'RESOLVED'
+        : 'OPEN';
 
     const updated = shipments.map((s) => {
       if (s.id === shipmentId) {
         const nextExs = (s.exceptions || []).map((ex) => {
           if (ex.id === exId) {
-            const nextSt = ex.status === 'OPEN' ? 'INVESTIGATING' : ex.status === 'INVESTIGATING' ? 'RESOLVED' : 'OPEN';
-            return { ...ex, status: nextSt, resolved_at: nextSt === 'RESOLVED' ? nowStr : null };
+            return { ...ex, status: nextStatus, resolved_at: nextStatus === 'RESOLVED' ? nowStr : null };
           }
           return ex;
         });
@@ -221,12 +334,39 @@ export default function App() {
       return s;
     });
 
+    const updatedShipment = updated.find((s) => s.id === shipmentId);
+    if (supabaseEnabled) {
+      try {
+        await savePersistentShipment(updatedShipment);
+        const savedLog = await addPersistentAuditLog({
+          action: 'UPDATE_EXCEPTION',
+          model: 'ShipmentException',
+          old_val: targetException.status,
+          new_val: nextStatus
+        }, authUser, updatedShipment.dbId || updatedShipment.id);
+        setAuditLogs((previous) => [{
+          id: savedLog.id,
+          user: authUser.name,
+          role: authUser.role,
+          action: 'UPDATE_EXCEPTION',
+          model: 'ShipmentException',
+          model_id: String(updatedShipment.id),
+          old_val: targetException.status,
+          new_val: nextStatus,
+          time: nowStr
+        }, ...previous]);
+      } catch (error) {
+        setDataLoadAttempt((attempt) => attempt + 1);
+        showToast(`Gagal menyimpan perubahan exception: ${error.message}`, 'error');
+        return;
+      }
+    }
     setShipments(updated);
     showToast('Exception ticket workflow status updated.', 'success');
   };
 
   // Add Exception
-  const handleAddException = (shipmentId, exData) => {
+  const handleAddException = async (shipmentId, exData) => {
     const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
     const newEx = {
       id: Date.now(),
@@ -249,6 +389,46 @@ export default function App() {
       return s;
     });
 
+    const updatedShipment = updated.find((s) => s.id === shipmentId);
+    if (supabaseEnabled) {
+      try {
+        await savePersistentShipment(updatedShipment);
+        const savedLog = await addPersistentAuditLog({
+          action: 'CREATE_EXCEPTION',
+          model: 'ShipmentException',
+          old_val: '-',
+          new_val: `${exData.type} (${exData.severity})`
+        }, authUser, updatedShipment.dbId || updatedShipment.id);
+        setAuditLogs((previous) => [{
+          id: savedLog.id,
+          user: authUser.name,
+          role: authUser.role,
+          action: 'CREATE_EXCEPTION',
+          model: 'ShipmentException',
+          model_id: String(updatedShipment.id),
+          old_val: '-',
+          new_val: `${exData.type} (${exData.severity})`,
+          time: nowStr
+        }, ...previous]);
+        const savedNotification = await addPersistentNotification({
+          type: 'EXCEPTION',
+          title: `${exData.type} Disruption`,
+          msg: exData.desc
+        }, authUser);
+        setNotifications((previous) => [{
+          id: savedNotification.id,
+          type: 'EXCEPTION',
+          title: `${exData.type} Disruption`,
+          msg: exData.desc,
+          time: new Date(savedNotification.created_at).toLocaleString(),
+          read: false
+        }, ...previous]);
+      } catch (error) {
+        setDataLoadAttempt((attempt) => attempt + 1);
+        showToast(`Gagal menyimpan exception ke database: ${error.message}`, 'error');
+        return;
+      }
+    }
     setShipments(updated);
 
     const newNotif = {
@@ -259,14 +439,23 @@ export default function App() {
       time: 'Just now',
       read: false
     };
-    setNotifications([newNotif, ...notifications]);
+    if (!supabaseEnabled) setNotifications([newNotif, ...notifications]);
 
     showToast(`Exception ${exData.type} registered. Delay flag triggered!`, 'error');
   };
 
   // Create Shipment
-  const handleCreateShipment = (newShipment) => {
-    setShipments([newShipment, ...shipments]);
+  const handleCreateShipment = async (newShipment) => {
+    let savedShipment = newShipment;
+    if (supabaseEnabled) {
+      try {
+        savedShipment = await createPersistentShipment(newShipment);
+      } catch (error) {
+        showToast(`Gagal membuat shipment: ${error.message}`, 'error');
+        return;
+      }
+    }
+    setShipments((previous) => [savedShipment, ...previous]);
 
     const newLog = {
       id: Date.now(),
@@ -274,21 +463,30 @@ export default function App() {
       role: currentUserRole === 'admin' ? 'Administrator' : 'Logistics Operator',
       action: 'CREATE_SHIPMENT',
       model: 'Shipment',
-      model_id: newShipment.shipment_number,
+      model_id: savedShipment.shipment_number,
       old_val: '-',
       new_val: `${newShipment.status} (Payment: ${newShipment.financials?.paymentStatus || 'PENDING'})`,
       ip: '192.168.1.103',
       time: new Date().toISOString().replace('T', ' ').substring(0, 19)
     };
-    setAuditLogs([newLog, ...auditLogs]);
+    if (supabaseEnabled) {
+      try {
+        const savedLog = await addPersistentAuditLog(newLog, authUser, savedShipment.dbId || savedShipment.id);
+        setAuditLogs((previous) => [{ ...newLog, id: savedLog.id }, ...previous]);
+      } catch (error) {
+        showToast(`Shipment tersimpan, tetapi audit log gagal: ${error.message}`, 'error');
+      }
+    } else {
+      setAuditLogs([newLog, ...auditLogs]);
+    }
 
-    showToast(`Konsinyasi ${newShipment.shipment_number} berhasil didaftarkan dalam status ${newShipment.status}!`, 'success');
+    showToast(`Konsinyasi ${savedShipment.shipment_number} berhasil didaftarkan dalam status ${savedShipment.status}!`, 'success');
   };
 
   // Handle Freight Payment Processing
-  const handleProcessPayment = (shipmentId, paymentDetails) => {
+  const handleProcessPayment = async (shipmentId, paymentDetails) => {
     const target = shipments.find(s => s.id === shipmentId);
-    if (!target) return;
+    if (!target) throw new Error('Shipment tidak ditemukan.');
 
     const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
 
@@ -308,6 +506,22 @@ export default function App() {
       return s;
     });
 
+    if (supabaseEnabled) {
+      try {
+        await saveDemoPayment(target.dbId || target.id, updatedShipments.find((s) => s.id === shipmentId).financials);
+        setNotifications((previous) => [{
+          id: `payment-${Date.now()}`,
+          type: 'CLEARANCE',
+          title: 'Demo payment status updated',
+          msg: 'A simulated payment status was saved. No real payment was processed.',
+          time: 'Just now',
+          read: false
+        }, ...previous]);
+      } catch (error) {
+        showToast(`Gagal menyimpan status pembayaran demo: ${error.message}`, 'error');
+        throw error;
+      }
+    }
     setShipments(updatedShipments);
 
     // Add to Forensic Audit Log
@@ -323,7 +537,7 @@ export default function App() {
       ip: '192.168.1.103',
       time: nowStr
     };
-    setAuditLogs([newLog, ...auditLogs]);
+    if (!supabaseEnabled) setAuditLogs([newLog, ...auditLogs]);
 
     // Push in-app notification
     const newNotif = {
@@ -334,10 +548,111 @@ export default function App() {
       time: 'Just now',
       read: false
     };
-    setNotifications([newNotif, ...notifications]);
+    if (!supabaseEnabled) setNotifications([newNotif, ...notifications]);
 
-    showToast(`Pembayaran tagihan ${paymentDetails.invoiceNumber} berhasil! Kwitansi resmi diterbitkan.`, 'success');
+    showToast(`Status demo pembayaran ${paymentDetails.invoiceNumber} tersimpan. Ini bukan transaksi pembayaran sungguhan.`, 'success');
   };
+
+  const handleUpdatePassword = async (event) => {
+    event.preventDefault();
+    if (newPassword.length < 6) {
+      showToast('Password minimal harus 6 karakter.', 'error');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      showToast('Konfirmasi password tidak cocok.', 'error');
+      return;
+    }
+
+    setIsUpdatingPassword(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setIsUpdatingPassword(false);
+    if (error) {
+      showToast(`Gagal memperbarui password: ${error.message}`, 'error');
+      return;
+    }
+    setIsPasswordRecovery(false);
+    setNewPassword('');
+    setConfirmNewPassword('');
+    showToast('Password akun berhasil diperbarui.', 'success');
+  };
+
+  if (authRestoring) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-200 text-sm">
+        Memeriksa sesi Supabase...
+      </div>
+    );
+  }
+
+  if (supabaseEnabled && isPasswordRecovery) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 p-4 text-slate-100">
+        <form onSubmit={handleUpdatePassword} className="w-full max-w-md space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+          <h1 className="text-xl font-bold">Buat password baru</h1>
+          <label className="block space-y-1 text-sm">
+            <span>Password baru</span>
+            <input
+              type="password"
+              minLength={6}
+              required
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span>Ulangi password baru</span>
+            <input
+              type="password"
+              minLength={6}
+              required
+              value={confirmNewPassword}
+              onChange={(event) => setConfirmNewPassword(event.target.value)}
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
+            />
+          </label>
+          <button type="submit" disabled={isUpdatingPassword} className="w-full rounded-lg bg-cyan-700 px-4 py-2 font-semibold disabled:opacity-50">
+            {isUpdatingPassword ? 'Menyimpan...' : 'Simpan password baru'}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  if (supabaseEnabled && dataLoadError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 p-4 text-slate-100">
+        <div className="max-w-lg rounded-2xl border border-red-800 bg-slate-900 p-6 space-y-4">
+          <h1 className="font-bold text-lg">Koneksi database bermasalah</h1>
+          <p className="text-sm text-red-200">{dataLoadError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setDataLoadError('');
+              if (authUser) {
+                setIsDataLoading(true);
+                setDataLoadAttempt((attempt) => attempt + 1);
+              } else {
+                window.location.reload();
+              }
+            }}
+            className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold"
+          >
+            Coba lagi
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (supabaseEnabled && authUser && isDataLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-200 text-sm">
+        Memuat data shipment...
+      </div>
+    );
+  }
 
   // If user is not authenticated, render Login Screen
   if (!authUser) {
@@ -357,6 +672,7 @@ export default function App() {
           onLoginSuccess={handleLoginSuccess}
           theme={theme}
           onToggleTheme={handleToggleTheme}
+          supabaseMode={supabaseEnabled}
         />
       </div>
     );
@@ -388,6 +704,8 @@ export default function App() {
         currentUser={authUser}
         onLogout={handleLogout}
         onSwitchUserRole={handleSwitchUserRole}
+        allowRoleSwitch={!supabaseEnabled}
+        isSupabaseMode={supabaseEnabled}
         currency={currency}
         setCurrency={setCurrency}
         searchQuery={searchQuery}
@@ -400,6 +718,12 @@ export default function App() {
 
       {/* Main Application Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+
+        {!supabaseEnabled && (
+          <div className="mb-5 rounded-xl border border-amber-700/70 bg-amber-950/40 px-4 py-3 text-xs text-amber-100">
+            Mode demo lokal: perubahan data belum tersimpan ke database online. Konfigurasikan Supabase untuk mengaktifkan penyimpanan bersama.
+          </div>
+        )}
         
         {/* VIEW 1: Role-Differentiated Dashboards (Each Role has a Distinct Dashboard!) */}
         {activeView === 'dashboard' && (
@@ -410,6 +734,7 @@ export default function App() {
                 carriers={carriers}
                 auditLogs={auditLogs}
                 currency={currency}
+                isSupabaseMode={supabaseEnabled}
                 currentUser={authUser}
                 onOpenShipments={() => setActiveView('shipments')}
                 onOpenTechSpecs={() => setActiveView('tech-spec')}
@@ -457,6 +782,8 @@ export default function App() {
         {/* VIEW 3: Animated Live Vessel Radar on Leaflet Map */}
         {activeView === 'tracking' && (
           <LiveTrackingMapView
+            shipments={shipments}
+            useDemoFallback={!supabaseEnabled}
             currency={currency}
             onAdvanceStatus={handleAdvanceStatus}
             currentUserRole={currentUserRole}
