@@ -17,7 +17,7 @@ export default function Navbar({ activeTab, setActiveTab, searchQuery, setSearch
   const navItems = [
     { id: 'docs', label: 'All Slides & Brief', icon: BookOpen },
     { id: 'simulator', label: 'Live Prototype & Map', icon: MapPin },
-    { id: 'erd', label: 'Database ERD (9 Tables)', icon: Database },
+    { id: 'erd', label: 'Firestore Data Model (4 Collections)', icon: Database },
     { id: 'api', label: 'REST API Specs', icon: Code2 },
     { id: 'rubric', label: 'Rubrik & Grading (100%)', icon: Award },
     { id: 'milestones', label: 'Milestones & Checklist', icon: CheckSquare },

@@ -17,15 +17,21 @@ import {
   Moon
 } from 'lucide-react';
 import { DEFAULT_USERS, authenticate, registerNewUser } from '../data/authUsers';
-import { getAppProfile } from '../data/supabaseRepository';
-import { supabase } from '../lib/supabase';
+import { getAppProfile } from '../data/firebaseRepository';
+import { firebaseAuth } from '../lib/firebase';
+import {
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  updateProfile
+} from 'firebase/auth';
 
-export default function LoginView({ onLoginSuccess, theme = 'light', onToggleTheme, supabaseMode = false }) {
+export default function LoginView({ onLoginSuccess, theme = 'light', onToggleTheme, firebaseMode = false }) {
   const [tab, setTab] = useState('login'); // 'login' or 'register'
   
   // Login form state
-  const [loginEmail, setLoginEmail] = useState(supabaseMode ? '' : 'operator@cargotrace.com');
-  const [loginPassword, setLoginPassword] = useState(supabaseMode ? '' : 'operator123');
+  const [loginEmail, setLoginEmail] = useState(firebaseMode ? '' : 'operator@cargotrace.com');
+  const [loginPassword, setLoginPassword] = useState(firebaseMode ? '' : 'operator123');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   
@@ -46,7 +52,7 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
 
   // Quick fill demo user credentials
   const handleSelectDemoUser = (user, autoSubmit = false) => {
-    if (supabaseMode) return;
+    if (firebaseMode) return;
     setTab('login');
     setLoginEmail(user.email);
     setLoginPassword(user.password);
@@ -76,20 +82,19 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
       return;
     }
 
-    if (supabaseMode) {
+    if (firebaseMode) {
       setIsLoading(true);
       (async () => {
         try {
-          const { data, error } = await supabase.auth.signInWithPassword({
-            email: loginEmail.trim(),
-            password: loginPassword
-          });
-          if (error) throw error;
-          if (!data.user) throw new Error('Supabase tidak mengembalikan sesi pengguna.');
-          const profile = await getAppProfile(data.user);
+          const credential = await signInWithEmailAndPassword(
+            firebaseAuth,
+            loginEmail.trim(),
+            loginPassword
+          );
+          const profile = await getAppProfile(credential.user);
           onLoginSuccess(profile, rememberMe);
         } catch (error) {
-          setErrorMessage(error.message || 'Login gagal. Periksa email, password, dan konfigurasi Supabase.');
+          setErrorMessage(error.message || 'Login gagal. Periksa email, password, dan konfigurasi Firebase.');
         } finally {
           setIsLoading(false);
         }
@@ -130,32 +135,24 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
       return;
     }
 
-    if (supabaseMode) {
+    if (firebaseMode) {
       setIsLoading(true);
       (async () => {
         try {
-          const { data, error } = await supabase.auth.signUp({
-            email: regEmail.trim(),
-            password: regPassword,
-            options: {
-              data: {
-                name: regName.trim(),
-                company_name: regCompany.trim()
-              }
-            }
+          const credential = await createUserWithEmailAndPassword(
+            firebaseAuth,
+            regEmail.trim(),
+            regPassword
+          );
+          await updateProfile(credential.user, { displayName: regName.trim() });
+          const profile = await getAppProfile(credential.user, {
+            name: regName.trim(),
+            companyName: regCompany.trim() || 'PT Agromakmur Sentosa',
+            requestedRole: regRole
           });
-          if (error) throw error;
-
-          if (!data.session || !data.user) {
-            setSuccessMessage('Akun berhasil dibuat. Periksa email untuk verifikasi, lalu masuk.');
-            setTab('login');
-            return;
-          }
-
-          const profile = await getAppProfile(data.user);
           onLoginSuccess(profile, rememberMe);
         } catch (error) {
-          setErrorMessage(error.message || 'Pendaftaran gagal. Periksa konfigurasi Supabase.');
+          setErrorMessage(error.message || 'Pendaftaran gagal. Periksa konfigurasi Firebase.');
         } finally {
           setIsLoading(false);
         }
@@ -185,7 +182,7 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
   const handleForgotPassword = async () => {
     setErrorMessage('');
     setSuccessMessage('');
-    if (!supabaseMode) {
+    if (!firebaseMode) {
       setForgotPasswordOpen(true);
       return;
     }
@@ -196,10 +193,9 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
 
     setIsLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(loginEmail.trim(), {
-        redirectTo: `${window.location.origin}${window.location.pathname}`
+      await sendPasswordResetEmail(firebaseAuth, loginEmail.trim(), {
+        url: `${window.location.origin}${window.location.pathname}`
       });
-      if (error) throw error;
       setSuccessMessage('Jika email terdaftar, tautan reset password akan dikirim. Periksa inbox dan folder spam.');
     } catch (error) {
       setErrorMessage(error.message || 'Tautan reset password gagal dikirim.');
@@ -267,14 +263,14 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
       <div className="sm:mx-auto sm:w-full sm:max-w-lg relative z-10 px-4">
         <div className="bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-black/80 space-y-6">
           
-          {supabaseMode && (
+          {firebaseMode && (
             <div className="rounded-xl border border-cyan-800 bg-cyan-950/40 p-3 text-xs text-cyan-100">
-              Akun demo lokal tidak digunakan saat mode database aktif. Daftar akun Customer baru atau masuk dengan akun Supabase.
+              Akun demo lokal tidak digunakan saat mode database aktif. Daftar akun atau masuk dengan akun Firebase.
             </div>
           )}
 
           {/* Quick Demo Credentials Bar */}
-          {!supabaseMode && (
+          {!firebaseMode && (
           <div>
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -430,8 +426,8 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
 
               {/* Remember me & Security info */}
               <div className="flex items-center justify-between text-xs pt-1">
-                {supabaseMode ? (
-                  <span className="text-slate-300">Sesi dikelola oleh Supabase Auth</span>
+                {firebaseMode ? (
+                  <span className="text-slate-300">Sesi dikelola oleh Firebase Auth</span>
                 ) : (
                   <label className="flex items-center gap-2 cursor-pointer text-slate-300">
                     <input
@@ -445,7 +441,7 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
                 )}
                 <span className="text-[11px] text-emerald-400 font-mono flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                {supabaseMode ? 'Supabase Auth' : 'Demo Mode'}
+                {firebaseMode ? 'Firebase Auth' : 'Demo Mode'}
                 </span>
               </div>
 
@@ -531,12 +527,23 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
 
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-slate-300">
-                    {supabaseMode ? 'Peran Akun' : 'Peran Pengguna (Role)'}
+                    {firebaseMode ? 'Peran Akun' : 'Peran Pengguna (Role)'}
                   </label>
-                  {supabaseMode ? (
-                    <div className="rounded-lg border border-slate-700 bg-slate-950/80 px-3 py-2 text-xs text-emerald-300">
-                      Customer (peran staf diatur administrator)
-                    </div>
+                  {firebaseMode ? (
+                    <>
+                      <select
+                        value={regRole}
+                        onChange={(e) => setRegRole(e.target.value)}
+                        className="w-full bg-slate-950/80 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                      >
+                        <option value="customer">Customer / Consignee</option>
+                        <option value="operator">Logistics Operator (perlu persetujuan)</option>
+                        <option value="admin">Administrator (perlu persetujuan)</option>
+                      </select>
+                      <p className="text-[10px] leading-relaxed text-amber-300">
+                        Akun tetap berperan Customer sampai administrator menyetujui peran staf.
+                      </p>
+                    </>
                   ) : (
                     <select
                       value={regRole}
@@ -617,7 +624,7 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
           <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
             <span className="flex items-center gap-1 font-mono">
               <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
-              {supabaseMode ? 'Password dikelola Supabase Auth' : 'Demo Authentication'}
+              {firebaseMode ? 'Password dikelola Firebase Auth' : 'Demo Authentication'}
             </span>
             <span className="font-mono text-slate-400">
               Slide 11-13 Spec Compliant
@@ -628,7 +635,7 @@ export default function LoginView({ onLoginSuccess, theme = 'light', onToggleThe
       </div>
 
       {/* Forgot Password Modal Dialog */}
-      {forgotPasswordOpen && !supabaseMode && (
+      {forgotPasswordOpen && !firebaseMode && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 text-slate-100 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150">
             <div className="flex items-center gap-3">

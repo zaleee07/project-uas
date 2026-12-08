@@ -22,7 +22,8 @@ import {
   getActiveSession, 
   setActiveSession 
 } from './data/authUsers';
-import { supabase, supabaseEnabled } from './lib/supabase';
+import { firebaseAuth, firebaseEnabled } from './lib/firebase';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import {
   addPersistentAuditLog,
   addPersistentNotification,
@@ -31,22 +32,18 @@ import {
   loadPersistentData,
   saveDemoPayment,
   savePersistentShipment
-} from './data/supabaseRepository';
+} from './data/firebaseRepository';
 import { Ship, CheckCircle2, AlertTriangle } from 'lucide-react';
 
 export default function App() {
   // Authentication State with LocalStorage Session Persistence
-  const [authUser, setAuthUser] = useState(() => supabaseEnabled ? null : getActiveSession());
-  const [authRestoring, setAuthRestoring] = useState(supabaseEnabled);
-  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+  const [authUser, setAuthUser] = useState(() => firebaseEnabled ? null : getActiveSession());
+  const [authRestoring, setAuthRestoring] = useState(firebaseEnabled);
   const [isDataLoading, setIsDataLoading] = useState(false);
   const [dataLoadError, setDataLoadError] = useState('');
   const [dataLoadAttempt, setDataLoadAttempt] = useState(0);
   const [currentUserRole, setCurrentUserRole] = useState(() => {
-    if (supabaseEnabled) return 'customer';
+    if (firebaseEnabled) return 'customer';
     const session = getActiveSession();
     return session?.role || 'operator';
   });
@@ -72,10 +69,10 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Core Data States initialized with Group C (Southeast Asia → Australia)
-  const [shipments, setShipments] = useState(supabaseEnabled ? [] : GROUP_C_SHIPMENTS);
+  const [shipments, setShipments] = useState(firebaseEnabled ? [] : GROUP_C_SHIPMENTS);
   const [carriers, setCarriers] = useState(GROUP_C_CARRIERS);
-  const [auditLogs, setAuditLogs] = useState(supabaseEnabled ? [] : GROUP_C_AUDIT_LOGS);
-  const [notifications, setNotifications] = useState(supabaseEnabled ? [] : [
+  const [auditLogs, setAuditLogs] = useState(firebaseEnabled ? [] : GROUP_C_AUDIT_LOGS);
+  const [notifications, setNotifications] = useState(firebaseEnabled ? [] : [
     { id: 1, type: 'EXCEPTION', title: 'DAFF Biosecurity Hold', msg: 'MV Ever Given (TRC-2026-P771) requires AFAS timber certificate re-verification prior to Melbourne berth.', time: '2h ago', read: false },
     { id: 2, type: 'STATUS', title: 'Swanson Dock Arrival Scheduled', msg: 'Vessel entered Victorian coastal waters on heading 142° SE at 19.4 knots.', time: '4h ago', read: false },
     { id: 3, type: 'CLEARANCE', title: 'Phytosanitary Clearance Complete', msg: 'Consignment TRC-2026-D990 cleared Australian quarantine inspection.', time: '1d ago', read: true }
@@ -95,45 +92,43 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!supabaseEnabled) return undefined;
+    if (!firebaseEnabled) return undefined;
     let active = true;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') setIsPasswordRecovery(true);
-    });
-
-    const restoreSession = async () => {
+    const unsubscribe = onAuthStateChanged(firebaseAuth, async (user) => {
+      if (!user) {
+        if (active) {
+          setAuthUser(null);
+          setCurrentUserRole('customer');
+          setAuthRestoring(false);
+        }
+        return;
+      }
       try {
-        const { data, error } = await supabase.auth.getSession();
-        if (error) throw error;
-        if (data.session?.user) {
-          const profile = await getAppProfile(data.session.user);
-          if (active) {
-            setIsDataLoading(true);
-            setAuthUser(profile);
-            setCurrentUserRole(profile.role);
-          }
+        const profile = await getAppProfile(user);
+        if (active) {
+          setIsDataLoading(true);
+          setAuthUser(profile);
+          setCurrentUserRole(profile.role);
         }
       } catch (error) {
         if (active) {
-          setDataLoadError(`Tidak dapat memulihkan sesi Supabase: ${error.message}`);
+          setDataLoadError(`Tidak dapat memulihkan sesi Firebase: ${error.message}`);
         }
       } finally {
         if (active) setAuthRestoring(false);
       }
-    };
-
-    restoreSession();
+    });
     return () => {
       active = false;
-      subscription.unsubscribe();
+      unsubscribe();
     };
   }, []);
 
   useEffect(() => {
-    if (!supabaseEnabled || !authUser) return undefined;
+    if (!firebaseEnabled || !authUser) return undefined;
     let active = true;
 
-    loadPersistentData()
+    loadPersistentData(authUser)
       .then((data) => {
         if (!active) return;
         setShipments(data.shipments);
@@ -155,11 +150,11 @@ export default function App() {
     setDataLoadError('');
     setAuthUser(user);
     setCurrentUserRole(user.role);
-    if (!supabaseEnabled && rememberMe) {
+    if (!firebaseEnabled && rememberMe) {
       setActiveSession(user);
     }
 
-    if (supabaseEnabled) {
+    if (firebaseEnabled) {
       setIsDataLoading(true);
       showToast(`Berhasil masuk sebagai ${user.role}: ${user.name}`, 'success');
       return;
@@ -186,9 +181,10 @@ export default function App() {
   // Logout Handler
   const handleLogout = async () => {
     const prev = authUser;
-    if (supabaseEnabled) {
-      const { error } = await supabase.auth.signOut();
-      if (error) {
+    if (firebaseEnabled) {
+      try {
+        await signOut(firebaseAuth);
+      } catch (error) {
         showToast(`Gagal keluar: ${error.message}`, 'error');
         return;
       }
@@ -292,7 +288,7 @@ export default function App() {
       ip: '192.168.1.103',
       time: nowStr
     };
-    if (supabaseEnabled) {
+    if (firebaseEnabled) {
       try {
         await savePersistentShipment(updatedShipments.find((s) => s.id === shipmentId));
         const savedLog = await addPersistentAuditLog(newLog, authUser, target.dbId || target.id);
@@ -335,7 +331,7 @@ export default function App() {
     });
 
     const updatedShipment = updated.find((s) => s.id === shipmentId);
-    if (supabaseEnabled) {
+    if (firebaseEnabled) {
       try {
         await savePersistentShipment(updatedShipment);
         const savedLog = await addPersistentAuditLog({
@@ -390,7 +386,7 @@ export default function App() {
     });
 
     const updatedShipment = updated.find((s) => s.id === shipmentId);
-    if (supabaseEnabled) {
+    if (firebaseEnabled) {
       try {
         await savePersistentShipment(updatedShipment);
         const savedLog = await addPersistentAuditLog({
@@ -439,7 +435,7 @@ export default function App() {
       time: 'Just now',
       read: false
     };
-    if (!supabaseEnabled) setNotifications([newNotif, ...notifications]);
+    if (!firebaseEnabled) setNotifications([newNotif, ...notifications]);
 
     showToast(`Exception ${exData.type} registered. Delay flag triggered!`, 'error');
   };
@@ -447,7 +443,7 @@ export default function App() {
   // Create Shipment
   const handleCreateShipment = async (newShipment) => {
     let savedShipment = newShipment;
-    if (supabaseEnabled) {
+    if (firebaseEnabled) {
       try {
         savedShipment = await createPersistentShipment(newShipment);
       } catch (error) {
@@ -469,7 +465,7 @@ export default function App() {
       ip: '192.168.1.103',
       time: new Date().toISOString().replace('T', ' ').substring(0, 19)
     };
-    if (supabaseEnabled) {
+    if (firebaseEnabled) {
       try {
         const savedLog = await addPersistentAuditLog(newLog, authUser, savedShipment.dbId || savedShipment.id);
         setAuditLogs((previous) => [{ ...newLog, id: savedLog.id }, ...previous]);
@@ -506,7 +502,7 @@ export default function App() {
       return s;
     });
 
-    if (supabaseEnabled) {
+    if (firebaseEnabled) {
       try {
         await saveDemoPayment(target.dbId || target.id, updatedShipments.find((s) => s.id === shipmentId).financials);
         setNotifications((previous) => [{
@@ -537,7 +533,7 @@ export default function App() {
       ip: '192.168.1.103',
       time: nowStr
     };
-    if (!supabaseEnabled) setAuditLogs([newLog, ...auditLogs]);
+    if (!firebaseEnabled) setAuditLogs([newLog, ...auditLogs]);
 
     // Push in-app notification
     const newNotif = {
@@ -548,79 +544,20 @@ export default function App() {
       time: 'Just now',
       read: false
     };
-    if (!supabaseEnabled) setNotifications([newNotif, ...notifications]);
+    if (!firebaseEnabled) setNotifications([newNotif, ...notifications]);
 
     showToast(`Status demo pembayaran ${paymentDetails.invoiceNumber} tersimpan. Ini bukan transaksi pembayaran sungguhan.`, 'success');
-  };
-
-  const handleUpdatePassword = async (event) => {
-    event.preventDefault();
-    if (newPassword.length < 6) {
-      showToast('Password minimal harus 6 karakter.', 'error');
-      return;
-    }
-    if (newPassword !== confirmNewPassword) {
-      showToast('Konfirmasi password tidak cocok.', 'error');
-      return;
-    }
-
-    setIsUpdatingPassword(true);
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    setIsUpdatingPassword(false);
-    if (error) {
-      showToast(`Gagal memperbarui password: ${error.message}`, 'error');
-      return;
-    }
-    setIsPasswordRecovery(false);
-    setNewPassword('');
-    setConfirmNewPassword('');
-    showToast('Password akun berhasil diperbarui.', 'success');
   };
 
   if (authRestoring) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-200 text-sm">
-        Memeriksa sesi Supabase...
+        Memeriksa sesi Firebase...
       </div>
     );
   }
 
-  if (supabaseEnabled && isPasswordRecovery) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950 p-4 text-slate-100">
-        <form onSubmit={handleUpdatePassword} className="w-full max-w-md space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-6">
-          <h1 className="text-xl font-bold">Buat password baru</h1>
-          <label className="block space-y-1 text-sm">
-            <span>Password baru</span>
-            <input
-              type="password"
-              minLength={6}
-              required
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span>Ulangi password baru</span>
-            <input
-              type="password"
-              minLength={6}
-              required
-              value={confirmNewPassword}
-              onChange={(event) => setConfirmNewPassword(event.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2"
-            />
-          </label>
-          <button type="submit" disabled={isUpdatingPassword} className="w-full rounded-lg bg-cyan-700 px-4 py-2 font-semibold disabled:opacity-50">
-            {isUpdatingPassword ? 'Menyimpan...' : 'Simpan password baru'}
-          </button>
-        </form>
-      </div>
-    );
-  }
-
-  if (supabaseEnabled && dataLoadError) {
+  if (firebaseEnabled && dataLoadError) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-950 p-4 text-slate-100">
         <div className="max-w-lg rounded-2xl border border-red-800 bg-slate-900 p-6 space-y-4">
@@ -646,7 +583,7 @@ export default function App() {
     );
   }
 
-  if (supabaseEnabled && authUser && isDataLoading) {
+  if (firebaseEnabled && authUser && isDataLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-200 text-sm">
         Memuat data shipment...
@@ -672,7 +609,7 @@ export default function App() {
           onLoginSuccess={handleLoginSuccess}
           theme={theme}
           onToggleTheme={handleToggleTheme}
-          supabaseMode={supabaseEnabled}
+          firebaseMode={firebaseEnabled}
         />
       </div>
     );
@@ -704,8 +641,8 @@ export default function App() {
         currentUser={authUser}
         onLogout={handleLogout}
         onSwitchUserRole={handleSwitchUserRole}
-        allowRoleSwitch={!supabaseEnabled}
-        isSupabaseMode={supabaseEnabled}
+        allowRoleSwitch={!firebaseEnabled}
+        isFirebaseMode={firebaseEnabled}
         currency={currency}
         setCurrency={setCurrency}
         searchQuery={searchQuery}
@@ -719,9 +656,9 @@ export default function App() {
       {/* Main Application Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
 
-        {!supabaseEnabled && (
+        {!firebaseEnabled && (
           <div className="mb-5 rounded-xl border border-amber-700/70 bg-amber-950/40 px-4 py-3 text-xs text-amber-100">
-            Mode demo lokal: perubahan data belum tersimpan ke database online. Konfigurasikan Supabase untuk mengaktifkan penyimpanan bersama.
+            Mode demo lokal: perubahan data belum tersimpan ke database online. Konfigurasikan Firebase untuk mengaktifkan penyimpanan bersama.
           </div>
         )}
         
@@ -734,7 +671,7 @@ export default function App() {
                 carriers={carriers}
                 auditLogs={auditLogs}
                 currency={currency}
-                isSupabaseMode={supabaseEnabled}
+                isFirebaseMode={firebaseEnabled}
                 currentUser={authUser}
                 onOpenShipments={() => setActiveView('shipments')}
                 onOpenTechSpecs={() => setActiveView('tech-spec')}
@@ -775,6 +712,7 @@ export default function App() {
             onOpenPaymentModal={(s) => setSelectedShipmentForPayment(s)}
             onAdvanceStatus={handleAdvanceStatus}
             currentUserRole={currentUserRole}
+            currentUser={authUser}
             onOpenNewShipmentModal={() => setIsNewShipmentModalOpen(true)}
           />
         )}
@@ -783,7 +721,7 @@ export default function App() {
         {activeView === 'tracking' && (
           <LiveTrackingMapView
             shipments={shipments}
-            useDemoFallback={!supabaseEnabled}
+            useDemoFallback={!firebaseEnabled}
             currency={currency}
             onAdvanceStatus={handleAdvanceStatus}
             currentUserRole={currentUserRole}
@@ -803,7 +741,9 @@ export default function App() {
         {/* VIEW 5: Master Ports & Carriers */}
         {activeView === 'master' && (
           <MasterDataAndAuditView
+            key="master"
             currentUserRole={currentUserRole}
+            auditLogs={auditLogs}
             activeSubTab="carriers"
           />
         )}
@@ -811,7 +751,9 @@ export default function App() {
         {/* VIEW 6: Forensic Audit Logs (Admin Only) */}
         {activeView === 'audit' && (
           <MasterDataAndAuditView
+            key="audit"
             currentUserRole={currentUserRole}
+            auditLogs={auditLogs}
             activeSubTab="audit"
           />
         )}

@@ -28,6 +28,7 @@ export default function ShipmentsDirectoryView({
   onAdvanceStatus,
   onOpenPaymentModal,
   currentUserRole,
+  currentUser,
   onOpenNewShipmentModal
 }) {
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -36,10 +37,10 @@ export default function ShipmentsDirectoryView({
   const [searchLocal, setSearchLocal] = useState('');
 
   // Role authorization rule (Slide 05 & 13):
-  // Customer can ONLY view their own shipments (customer_id: 10 - PT Agromakmur Sentosa)
+  // Customer can ONLY view their own shipments
   const roleFilteredShipments = shipments.filter((s) => {
     if (currentUserRole === 'customer') {
-      return s.customer_id === 10;
+      return String(s.customer_id) === String(currentUser?.appUserId ?? 10);
     }
     return true;
   });

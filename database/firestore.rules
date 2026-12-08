@@ -1,0 +1,79 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function hasProfile() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return hasProfile()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isStaff() {
+      return hasProfile()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'operator'];
+    }
+
+    function canUpdateOwnPayment() {
+      return signedIn()
+        && resource.data.customerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['appData', 'updatedAt'])
+        && request.resource.data.appData.diff(resource.data.appData).affectedKeys().hasOnly(['financials'])
+        && request.resource.data.appData.financials.diff(resource.data.appData.financials)
+          .affectedKeys().hasOnly(['paymentStatus', 'paidAt', 'paymentMethod', 'invoiceNumber']);
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isStaff());
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.role == 'customer';
+      allow update: if isAdmin()
+        || (signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.email == resource.data.email);
+      allow delete: if isAdmin();
+    }
+
+    match /shipments/{shipmentId} {
+      allow read: if isStaff()
+        || (signedIn() && resource.data.customerUid == request.auth.uid);
+      allow create: if isStaff()
+        && request.resource.data.customerUid is string
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.customerUid))
+        && get(/databases/$(database)/documents/users/$(request.resource.data.customerUid)).data.role == 'customer'
+        && request.resource.data.appData is map;
+      allow update: if isStaff() || canUpdateOwnPayment();
+      allow delete: if isAdmin();
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isStaff()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.userRole
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+      allow update, delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isStaff() && request.resource.data.userId == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+      allow delete: if false;
+    }
+  }
+}

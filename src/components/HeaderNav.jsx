@@ -29,7 +29,7 @@ export default function HeaderNav({
   onLogout,
   onSwitchUserRole,
   allowRoleSwitch = true,
-  isSupabaseMode = false,
+  isFirebaseMode = false,
   currency = 'AUD',
   setCurrency,
   searchQuery,
@@ -46,7 +46,7 @@ export default function HeaderNav({
   const unreadNotifs = notifications.filter((n) => !n.read).length;
 
   const roles = [
-    { id: 'admin', label: 'Administrator', badge: 'Full Access', desc: 'System configuration, all shipments, database ERD & forensic audit logs.' },
+    { id: 'admin', label: 'Administrator', badge: 'Full Access', desc: 'System configuration, all shipments, Firestore data model, and audit logs.' },
     { id: 'operator', label: 'Logistics Operator', badge: 'Dispatch & Ops', desc: 'Manage cargo lifecycle, live waypoints, and biosecurity exception resolution.' },
     { id: 'customer', label: 'Customer Portal', badge: 'PT Agromakmur', desc: 'Track my timber consignments, view ETA countdown, and review multi-currency invoices.' }
   ];
@@ -322,7 +322,7 @@ export default function HeaderNav({
                       <span className="truncate">{currentUser?.company || 'CargoTrace Network'}</span>
                       <span className="text-emerald-400 font-mono flex items-center gap-1 shrink-0">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                        {isSupabaseMode ? 'Supabase Auth' : 'Demo Session'}
+                        {isFirebaseMode ? 'Firebase Auth' : 'Demo Session'}
                       </span>
                     </div>
                   </div>

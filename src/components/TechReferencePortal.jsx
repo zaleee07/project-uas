@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import ErdExplorer from './ErdExplorer';
+import FirestoreExplorer from './FirestoreExplorer';
 import ApiExplorer from './ApiExplorer';
 import RubricCalculator from './RubricCalculator';
 import MilestoneTracker from './MilestoneTracker';
@@ -23,7 +23,7 @@ export default function TechReferencePortal() {
   const [subTab, setSubTab] = useState('erd'); // 'erd', 'api', 'architecture', 'rubric', 'checklist', 'interview', 'scope'
 
   const subNav = [
-    { id: 'erd', label: 'Database ERD (9 Tables)', icon: Database },
+    { id: 'erd', label: 'Firestore Data Model (4 Collections)', icon: Database },
     { id: 'api', label: 'REST API Specs & Postman', icon: Code2 },
     { id: 'architecture', label: 'Service Layer Architecture', icon: Layers },
     { id: 'rubric', label: 'Evaluation Rubric (100%)', icon: Award },
@@ -50,7 +50,7 @@ export default function TechReferencePortal() {
             CargoTrace Engineering & Architecture Hub
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
-            Complete technical documentation: 9 relational database tables, 14+ REST API endpoints, Clean Service Layer architecture, and 100% evaluation rubric.
+            Firebase Authentication, four Firestore collections, role-based Security Rules, prototype API examples, and the project evaluation rubric.
           </p>
         </div>
 
@@ -84,7 +84,7 @@ export default function TechReferencePortal() {
 
       {/* Sub Tab Content */}
       <div className="pt-2">
-        {subTab === 'erd' && <ErdExplorer />}
+        {subTab === 'erd' && <FirestoreExplorer />}
         {subTab === 'api' && <ApiExplorer />}
         {subTab === 'rubric' && <RubricCalculator />}
         {subTab === 'checklist' && <MilestoneTracker />}
@@ -96,62 +96,61 @@ export default function TechReferencePortal() {
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
               <h3 className="text-xl font-bold text-white flex items-center gap-2">
                 <Layers className="w-5 h-5 text-indigo-400" />
-                Laravel Service Layer Architecture Guideline
+                Firebase Application Architecture
               </h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Clean Architecture Principles: Separate HTTP handling from business logic. Keep controllers thin and encapsulate complex domain rules within dedicated service classes.
+                React uses Firebase Authentication for accounts and the Firestore SDK for data. Firestore Security Rules check the user's role and document ownership before allowing reads or writes.
               </p>
 
               {/* Architecture Flowchart */}
               <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="bg-slate-800 p-3 rounded-lg border border-slate-700 text-center flex-1 min-w-[130px]">
                   <span className="font-bold text-white block">1. Browser / Mobile Client</span>
-                  <span className="text-[10px] text-slate-400">HTTP / Fetch API</span>
+                  <span className="text-[10px] text-slate-400">React application</span>
                 </div>
                 <ArrowRight className="w-4 h-4 text-slate-600 hidden sm:block" />
                 <div className="bg-slate-800 p-3 rounded-lg border border-slate-700 text-center flex-1 min-w-[130px]">
-                  <span className="font-bold text-indigo-300 block">2. Routes + Middleware</span>
-                  <span className="text-[10px] text-slate-400">Sanctum Token & RBAC</span>
+                  <span className="font-bold text-indigo-300 block">2. Firebase Authentication</span>
+                  <span className="text-[10px] text-slate-400">Account and session</span>
                 </div>
                 <ArrowRight className="w-4 h-4 text-slate-600 hidden sm:block" />
                 <div className="bg-slate-800 p-3 rounded-lg border border-slate-700 text-center flex-1 min-w-[130px]">
-                  <span className="font-bold text-cyan-300 block">3. Controllers</span>
-                  <span className="text-[10px] text-slate-400">Thin HTTP Request Handlers</span>
+                  <span className="font-bold text-cyan-300 block">3. Firestore SDK</span>
+                  <span className="text-[10px] text-slate-400">Read and write documents</span>
                 </div>
                 <ArrowRight className="w-4 h-4 text-slate-600 hidden sm:block" />
                 <div className="bg-slate-800 p-3 rounded-lg border border-slate-700 text-center flex-1 min-w-[130px]">
-                  <span className="font-bold text-emerald-300 block">4. Service Layer</span>
-                  <span className="text-[10px] text-slate-400">Business Rules & DB Transactions</span>
+                  <span className="font-bold text-emerald-300 block">4. Security Rules</span>
+                  <span className="text-[10px] text-slate-400">Role and ownership checks</span>
                 </div>
                 <ArrowRight className="w-4 h-4 text-slate-600 hidden sm:block" />
                 <div className="bg-slate-800 p-3 rounded-lg border border-slate-700 text-center flex-1 min-w-[130px]">
-                  <span className="font-bold text-amber-300 block">5. Models / Eloquent</span>
-                  <span className="text-[10px] text-slate-400">MySQL Database</span>
+                  <span className="font-bold text-amber-300 block">5. Cloud Firestore</span>
+                  <span className="text-[10px] text-slate-400">Collections and documents</span>
                 </div>
               </div>
 
-              {/* 4 Core Services */}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2">
                 <div className="bg-slate-800/60 border border-slate-700/60 p-4 rounded-xl space-y-1 text-xs">
-                  <span className="font-mono font-bold text-emerald-400">ShipmentService</span>
+                  <span className="font-mono font-bold text-emerald-400">Shipment Lifecycle</span>
                   <p className="text-[11px] text-slate-400">
                     Validates status lifecycle transitions (FSM), booking procedures, and container weight/volume bounds.
                   </p>
                 </div>
                 <div className="bg-slate-800/60 border border-slate-700/60 p-4 rounded-xl space-y-1 text-xs">
-                  <span className="font-mono font-bold text-blue-400">TrackingService</span>
+                  <span className="font-mono font-bold text-blue-400">Tracking Timeline</span>
                   <p className="text-[11px] text-slate-400">
                     Records append-only historical checkpoints and validates chronological time sequence order.
                   </p>
                 </div>
                 <div className="bg-slate-800/60 border border-slate-700/60 p-4 rounded-xl space-y-1 text-xs">
-                  <span className="font-mono font-bold text-amber-400">EtaService</span>
+                  <span className="font-mono font-bold text-amber-400">ETA & Delay</span>
                   <p className="text-[11px] text-slate-400">
                     Calculates estimated vs expected arrival hour delta, enforcing the deterministic delay severity threshold.
                   </p>
                 </div>
                 <div className="bg-slate-800/60 border border-slate-700/60 p-4 rounded-xl space-y-1 text-xs">
-                  <span className="font-mono font-bold text-red-400">ExceptionService</span>
+                  <span className="font-mono font-bold text-red-400">Exceptions</span>
                   <p className="text-[11px] text-slate-400">
                     Logs cargo disruptions (customs hold, weather delay, DAFF biosecurity) and tracks resolution workflows.
                   </p>
@@ -163,32 +162,32 @@ export default function TechReferencePortal() {
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
               <h3 className="text-xl font-bold text-white flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-emerald-400" />
-                Security & Automated Testing Requirements
+                Firebase Security & Verification
               </h3>
               <p className="text-xs text-slate-400">
-                "Security is not an optional add-on; it is an intrinsic component of the acceptance criteria."
+                Firebase web configuration is public in a browser app, so database access must be protected by Firestore Security Rules.
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                 <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700/60 space-y-2">
-                  <span className="font-bold text-amber-400 block uppercase">Mandatory Security Controls:</span>
+                  <span className="font-bold text-amber-400 block uppercase">Access controls:</span>
                   <ul className="space-y-1.5 text-slate-300">
-                    <li>• Bcrypt/Argon2 password hashing and authentication middleware on all private endpoints.</li>
-                    <li>• Server-side authorization via Laravel Policies / Gates (do not merely hide UI buttons).</li>
-                    <li>• Strict FormRequest validation to sanitize user payloads.</li>
-                    <li>• CSRF protection, XSS output encoding, and SQL injection prevention via Eloquent PDO bindings.</li>
-                    <li>• Sensitive environment secrets (.env, API keys) strictly excluded from Git repositories.</li>
+                    <li>• Firebase Authentication manages passwords and signed-in sessions.</li>
+                    <li>• Firestore Rules limit customers to their own shipment documents.</li>
+                    <li>• Only staff can create shipments and audit logs.</li>
+                    <li>• Users cannot change their own role from customer to staff.</li>
+                    <li>• Never put a Firebase Admin SDK private key in frontend code.</li>
                   </ul>
                 </div>
 
                 <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700/60 space-y-2">
-                  <span className="font-bold text-cyan-400 block uppercase">Mandatory Automated Test Suite:</span>
+                  <span className="font-bold text-cyan-400 block uppercase">Manual verification checklist:</span>
                   <ul className="space-y-1.5 text-slate-300">
-                    <li>• Authentication Tests: Valid/invalid login and unauthenticated route blocking.</li>
-                    <li>• Shipment CRUD Tests: Request validation and multi-tenant customer isolation (403).</li>
-                    <li>• Lifecycle Tests: Valid state machine transitions and invalid status rejection.</li>
-                    <li>• ETA Delay Rule Tests: Unit tests verifying delay delta and severity calculations.</li>
-                    <li>• Clear test execution instructions documented in the English README.</li>
+                    <li>• Register and sign in with Firebase Authentication.</li>
+                    <li>• Confirm a customer can only see shipments assigned to their UID.</li>
+                    <li>• Confirm staff can create and update shipment records.</li>
+                    <li>• Confirm Firestore Rules reject unauthorized reads and writes.</li>
+                    <li>• Confirm the demo payment status is simulated, not a real transaction.</li>
                   </ul>
                 </div>
               </div>

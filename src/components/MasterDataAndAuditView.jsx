@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { GROUP_C_CARRIERS, GROUP_C_PORTS, GROUP_C_AUDIT_LOGS } from '../data/groupCData';
 
-export default function MasterDataAndAuditView({ currentUserRole, activeSubTab = 'carriers' }) {
+export default function MasterDataAndAuditView({ currentUserRole, auditLogs = GROUP_C_AUDIT_LOGS, activeSubTab = 'carriers' }) {
   const [currentTab, setCurrentTab] = useState(activeSubTab);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -202,7 +202,7 @@ export default function MasterDataAndAuditView({ currentUserRole, activeSubTab =
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 font-mono text-[11px]">
-                {GROUP_C_AUDIT_LOGS.map((log) => (
+                {auditLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-800/30">
                     <td className="py-2.5 px-3 text-cyan-300 font-bold">{log.user}</td>
                     <td className="py-2.5 px-3 text-slate-400 font-sans">{log.role}</td>

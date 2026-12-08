@@ -26,12 +26,13 @@ This repository and web platform faithfully encapsulate **100% of all 25 slides*
 ## 🚀 Live Demo & Local Setup
 
 ### Public Hosting
-The frontend is configured for GitHub Pages at [https://zaleee07.github.io/project-uas/](https://zaleee07.github.io/project-uas/). Pushes to `main` deploy automatically through the `Deploy to GitHub Pages` workflow.
+The public site remains on [GitHub Pages](https://zaleee07.github.io/project-uas/). Pushes to `main` deploy automatically through the `Deploy to GitHub Pages` workflow.
+
+The web app is designed to open in mobile browsers, including Safari on iPhone and iPad. It is not a native App Store application.
 
 ### System Prerequisites
-- **Node.js**: v18.0+ or v20+ / v22+
-- **PHP**: 8.2+ or 8.3+
-- **Composer & MySQL**: 8.0+ (for backend deployment)
+- **Node.js**: v20+ / v22+
+- **Firebase project**: Firebase Authentication and Cloud Firestore (for database-backed deployment)
 
 ### Running the Web Platform
 ```bash
@@ -56,38 +57,45 @@ npm run preview
 
 ---
 
-## 🗺️ System Architecture & Business Logic (Slides 14 & 15)
+## 🗺️ Target Hosting Architecture
 
 ```mermaid
 flowchart LR
-    Client["Browser / Mobile Client / Postman"] --> Middleware["Routes + Middleware (Sanctum Auth & RBAC)"]
-    Middleware --> Controllers["Controllers (HTTP Handling)"]
-    Controllers --> ServiceLayer["Service Layer (Business Logic)"]
-    ServiceLayer --> Services["ShipmentService<br/>TrackingService<br/>EtaService<br/>ExceptionService"]
-    Services --> Eloquent["Models / Eloquent ORM"]
-    Eloquent --> Database[("MySQL 8.0 Relational DB")]
-    Services --> ExternalAPIs["External APIs (Leaflet OSM / Weather HTTP Client)"]
+    Client["Browser / iPhone / iPad Safari"] --> Pages["React + Vite on GitHub Pages"]
+    Pages --> Auth["Firebase Authentication"]
+    Pages --> Firestore["Cloud Firestore + Security Rules"]
+    Pages --> Maps["Leaflet + OpenStreetMap"]
 ```
 
----
-
-## 🗄️ Relational Database Schema — 9 Tables (Slide 11)
-
-| Table | Purpose | Primary / Foreign Keys | Cardinality |
-| :--- | :--- | :--- | :--- |
-| `users` | User credentials, roles (`admin`, `operator`, `customer`) | PK: `id`, Unique: `email` | 1:N to `shipments`, `tracking_events`, `audit_logs` |
-| `shipments` | Primary cargo transaction records | PK: `id`, FK: `customer_id`, `carrier_id`, `origin_id`, `dest_id` | BelongsTo Customer, Carrier, Origin/Dest Locations |
-| `shipment_items` | Manifest item details (weight, dimensions, HS codes) | PK: `id`, FK: `shipment_id` | N:1 to `shipments` |
-| `carriers` | Logistics freight partners (Maersk, CMA CGM, Evergreen) | PK: `id`, Unique: `code` | 1:N to `shipments` |
-| `locations` | Origin/Destination ports, coordinates & UN/LOCODE | PK: `id`, Unique: `code` | 1:N to `shipments` (origin & dest) |
-| `tracking_events` | Append-only chronological voyage checkpoints | PK: `id`, FK: `shipment_id`, `created_by` | N:1 to `shipments` |
-| `shipment_exceptions` | Cargo disruptions (Customs, Weather, Damage) | PK: `id`, FK: `shipment_id` | N:1 to `shipments` |
-| `notifications` | In-app alerts triggered on status/exception changes | PK: `id`, FK: `user_id` | N:1 to `users` |
-| `audit_logs` | Forensic audit trail of system modifications | PK: `id`, FK: `user_id` | N:1 to `users` |
+Create a Firebase project and configure its web-app settings before the hosted app can authenticate users or save shared data.
 
 ---
 
-## 🔌 RESTful API Endpoints (Slides 12 & 13)
+## 🗄️ Firebase Authentication & Cloud Firestore
+
+The app uses Firebase Authentication for accounts and Firestore for shared data. Firestore is a document database: each shipment is one document, with its tracking events, exceptions, and billing details kept together under `appData`.
+
+### Connect the app to Firebase
+
+1. Create a Firebase project in the [Firebase Console](https://console.firebase.google.com/) and add a Web app.
+2. In **Authentication → Sign-in method**, enable **Email/Password**. Create a Cloud Firestore database.
+3. In **Firestore Database → Rules**, publish the rules from [`database/firestore.rules`](database/firestore.rules). The rules keep customer shipments private and prevent users from changing their own role.
+4. Copy `.env.example` to `.env.local` and fill in the six `VITE_FIREBASE_*` values from **Project settings → Your apps → SDK setup and configuration**.
+5. For GitHub Pages, add those six values as repository **Settings → Secrets and variables → Actions** secrets with the same names, then deploy. For Vercel, add them under **Settings → Environment Variables** and redeploy.
+6. In **Authentication → Settings → Authorized domains**, add the hostname used by the app (for GitHub Pages, `zaleee07.github.io`). This also allows password-reset links to return to the app.
+7. New accounts can choose Customer, Operator, or Admin. Operator/Admin choices are saved as `requestedRole`; the account remains a Customer until an administrator approves it by changing `role` in Firestore. To bootstrap the first admin, copy the first account's UID from Firebase **Authentication → Users**, open `users/{uid}` in **Firestore Database → Data**, and change `role` from `customer` to `admin`.
+
+The app creates four collections: `users`, `shipments`, `auditLogs`, and `notifications`. User documents are keyed by Firebase UID. Shipment documents include `customerUid` for access checks and an `appData` map for the complete shipment. Firestore rules are essential because the Firebase web configuration is used in the browser; never publish a Firebase Admin SDK private key.
+
+The demo payment screen only saves a simulated payment status; it does not process a real payment. Firebase quotas still apply. Existing Supabase accounts and records are not automatically migrated or deleted; users must register again in Firebase, and the previous Supabase project remains untouched.
+
+Without Firebase settings, the app stays in its clearly labelled local demo mode. Sample shipments are not automatically copied into Firestore; create records from an operator account after setup.
+
+---
+
+## 🔌 Prototype API Reference (Slides 12 & 13)
+
+The endpoints below are documented examples used by the interactive prototype; they are not currently deployed API routes.
 
 ### Authentication
 - `POST /api/register` — Register new customer account
@@ -137,5 +145,6 @@ Created for **Web Programming 2 (UAS Final Project)**. Built using Laravel archi
 
 - Baca [`docs/PANDUAN_PENJELASAN_KODE_UAS.md`](docs/PANDUAN_PENJELASAN_KODE_UAS.md) untuk penjelasan file, alur React, fungsi bisnis, batasan simulasi, dan urutan demo UAS.
 - ZIP source bersih tidak menyertakan `node_modules` atau `dist`. Setelah ekstrak di Windows, jalankan `npm install`, lalu `npm run dev`.
-- Aplikasi pada repository ini adalah frontend React + Vite. Data shipment contoh dan sebagian aksi operasional disimulasikan di state frontend. Backend Laravel/API dan database MySQL belum disertakan di folder ini.
+- Aplikasi pada repository ini adalah frontend React + Vite dengan integrasi Firebase Authentication dan Cloud Firestore yang diaktifkan melalui environment variables. Peta kapal dan pembayaran tetap simulasi.
+- Aturan akses Firestore tersedia di [`database/firestore.rules`](database/firestore.rules). Project Firebase tetap harus dibuat dan dikonfigurasi oleh pemilik akun.
 - Styling motion/responsive global ditambahkan di `src/index.css`. Animasi menghormati pengaturan `prefers-reduced-motion` pada perangkat pengguna.

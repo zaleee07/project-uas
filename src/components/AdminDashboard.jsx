@@ -23,7 +23,7 @@ export default function AdminDashboard({
   carriers = [],
   auditLogs = [],
   currency = 'AUD',
-  isSupabaseMode = false,
+  isFirebaseMode = false,
   onOpenShipments,
   onOpenTechSpecs
 }) {
@@ -62,7 +62,7 @@ export default function AdminDashboard({
               className="bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-lg shadow-purple-500/25 cursor-pointer flex items-center gap-1.5"
             >
               <Database className="w-3.5 h-3.5" />
-              <span>Database ERD & API Docs</span>
+              <span>Firestore Data Model & API Docs</span>
             </button>
           </div>
         </div>
@@ -92,10 +92,10 @@ export default function AdminDashboard({
             <Database className="w-4 h-4 text-cyan-400" />
           </div>
           <div className="text-2xl font-black font-mono text-cyan-400">
-            {isSupabaseMode ? '9 Tables' : '9 Planned'}
+            {isFirebaseMode ? '4 Collections' : '4 Planned'}
           </div>
           <span className="text-[10px] text-cyan-400/90 flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" /> {isSupabaseMode ? 'Supabase Connected' : 'Demo Only'}
+            <CheckCircle2 className="w-3 h-3" /> {isFirebaseMode ? 'Firebase Connected' : 'Demo Only'}
           </span>
         </div>
 
@@ -137,48 +137,48 @@ export default function AdminDashboard({
                 Authentication & Data Storage
               </h3>
               <p className="text-[11px] text-slate-400">
-                {isSupabaseMode ? 'Supabase Auth, Data API, PostgreSQL, and Row Level Security' : 'Frontend prototype; cloud database is not configured'}
+                {isFirebaseMode ? 'Firebase Authentication, Cloud Firestore, and Security Rules' : 'Frontend prototype; cloud database is not configured'}
               </p>
             </div>
             <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded ${
-              isSupabaseMode
+              isFirebaseMode
                 ? 'text-emerald-400 bg-emerald-950/60 border border-emerald-800'
                 : 'text-amber-300 bg-amber-950/60 border border-amber-800'
             }`}>
-              {isSupabaseMode ? 'DATABASE CONNECTED' : 'DEMO MODE'}
+              {isFirebaseMode ? 'DATABASE CONNECTED' : 'DEMO MODE'}
             </span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800/80">
               <span className="text-[10px] uppercase font-bold text-slate-400 block">Data Access</span>
-              <span className="text-lg font-bold font-mono text-white">{isSupabaseMode ? 'Supabase API' : 'Prototype'}</span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">{isSupabaseMode ? 'Protected by RLS' : 'API playground is simulated'}</span>
+              <span className="text-lg font-bold font-mono text-white">{isFirebaseMode ? 'Firebase SDK' : 'Prototype'}</span>
+              <span className="text-[10px] text-slate-400 block mt-0.5">{isFirebaseMode ? 'Protected by Firestore Rules' : 'API playground is simulated'}</span>
             </div>
 
             <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800/80">
               <span className="text-[10px] uppercase font-bold text-slate-400 block">Authentication</span>
-              <span className="text-lg font-bold font-mono text-cyan-300">{isSupabaseMode ? 'Supabase Auth' : 'Demo Login'}</span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">{isSupabaseMode ? 'Role assigned to profile' : 'Local demo personas'}</span>
+              <span className="text-lg font-bold font-mono text-cyan-300">{isFirebaseMode ? 'Firebase Auth' : 'Demo Login'}</span>
+              <span className="text-[10px] text-slate-400 block mt-0.5">{isFirebaseMode ? 'Role assigned to profile' : 'Local demo personas'}</span>
             </div>
 
             <div className="bg-slate-950/70 p-3 rounded-xl border border-slate-800/80">
               <span className="text-[10px] uppercase font-bold text-slate-400 block">Persistence</span>
-              <span className="text-lg font-bold font-mono text-amber-300">{isSupabaseMode ? 'PostgreSQL' : 'Browser state'}</span>
-              <span className="text-[10px] text-slate-400 block mt-0.5">{isSupabaseMode ? 'Shipment records persist online' : 'Changes are not shared online'}</span>
+              <span className="text-lg font-bold font-mono text-amber-300">{isFirebaseMode ? 'Firestore' : 'Browser state'}</span>
+              <span className="text-[10px] text-slate-400 block mt-0.5">{isFirebaseMode ? 'Shipment records persist online' : 'Changes are not shared online'}</span>
             </div>
           </div>
 
           <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 text-xs space-y-1.5">
             <div className="flex items-center justify-between text-[11px] text-slate-300">
               <span>Access and validation:</span>
-              <span className="font-mono text-cyan-400 font-bold">{isSupabaseMode ? 'Supabase RLS' : 'Prototype rules'}</span>
+              <span className="font-mono text-cyan-400 font-bold">{isFirebaseMode ? 'Firestore Rules' : 'Prototype rules'}</span>
             </div>
             <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
-              {isSupabaseMode ? (
+              {isFirebaseMode ? (
                 <>
-                  <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">Shipment RLS</span>
-                  <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">FSM Trigger</span>
+                  <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">Firestore Rules</span>
+                  <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">Client FSM</span>
                   <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300 border border-slate-700">Audit Logs</span>
                 </>
               ) : (

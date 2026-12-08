@@ -16,7 +16,7 @@ export default function CustomerDashboard({
   onOpenItemsModal,
   onOpenPaymentModal
 }) {
-  const myShipments = shipments.filter(s => Number(s.customer_id) === Number(currentUser?.appUserId || 10));
+  const myShipments = shipments.filter(s => String(s.customer_id) === String(currentUser?.appUserId ?? 10));
   const activeShipment = myShipments.find(s => s.status === 'IN_TRANSIT') || myShipments[0];
   const pendingInvoices = myShipments.filter(s => s.financials?.paymentStatus !== 'PAID');
 
