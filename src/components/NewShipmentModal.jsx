@@ -9,6 +9,7 @@ import {
   Clock
 } from 'lucide-react';
 import { GROUP_C_CARRIERS, GROUP_C_PORTS, formatFreightAmount, CURRENCY_SYMBOLS } from '../data/groupCData';
+import { firebaseEnabled } from '../lib/firebase';
 
 export default function NewShipmentModal({ 
   onClose, 
@@ -22,7 +23,7 @@ export default function NewShipmentModal({
 
   const [formData, setFormData] = useState({
     customer_name: currentUser?.company || 'PT Agromakmur Sentosa',
-    customer_email: currentUser?.email || 'export@agromakmur.co.id',
+    customer_email: firebaseEnabled ? '' : currentUser?.email || 'export@agromakmur.co.id',
     consignee_name: 'Australian Architectural Timbers Pty Ltd (Melbourne)',
     carrier_id: 4, // Evergreen Marine Corp
     origin_id: 1, // Port of Tanjung Perak, Surabaya
@@ -332,10 +333,11 @@ export default function NewShipmentModal({
                   required
                   value={formData.customer_email}
                   onChange={(e) => setFormData({ ...formData, customer_email: e.target.value })}
+                  placeholder="email akun Customer yang terdaftar"
                   className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-slate-200"
                 />
                 <p className="mt-1 text-[10px] text-slate-400">
-                  Untuk database online, email harus sudah terdaftar sebagai akun Customer.
+                  Isi email akun berperan Customer yang sudah terdaftar, bukan email akun Operator/Admin.
                 </p>
               </div>
             </div>

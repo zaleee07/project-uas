@@ -170,6 +170,9 @@ export async function createPersistentShipment(shipment) {
   if (!customer) {
     throw new Error(`Akun customer dengan email ${customerEmail} belum terdaftar.`);
   }
+  if (customer.data().role !== 'customer') {
+    throw new Error(`Akun ${customerEmail} bukan Customer. Gunakan email akun dengan peran Customer.`);
+  }
 
   const saved = await addDoc(collection(firestore, 'shipments'), {
     customerUid: customer.id,
